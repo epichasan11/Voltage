@@ -45,6 +45,21 @@ if [[ "$MODE" == "ios" ]]; then
 	MIN_IOS="${IPHONEOS_DEPLOYMENT_TARGET:-15.0}"
 	OBJ="$ROOT/build/lua-ios"
 	FW="$ROOT/Frameworks/Lua.framework"
+	# iOS marks system(3) as unavailable, which breaks loslib.c (os.execute).
+	# Disable os.execute in the iOS build; the host build keeps it.
+	python3 - "$SRC/loslib.c" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+source = path.read_text()
+old = "lua_pushinteger(L, system(luaL_optstring(L, 1, NULL)));"
+new = "lua_pushinteger(L, -1);  /* os.execute disabled on iOS: system(3) is unavailable */"
+if old in source:
+	path.write_text(source.replace(old, new))
+elif new not in source:
+	raise SystemExit("loslib.c: unexpected os_execute implementation")
+PY
 	rm -rf "$OBJ" "$FW"
 	mkdir -p "$OBJ" "$FW/Headers" "$FW/Modules"
 	CFLAGS=(-arch arm64 -miphoneos-version-min="$MIN_IOS" -isysroot "$SDK" -O2 -DNDEBUG -DLUA_USE_POSIX -fno-common -ffile-prefix-map="$ROOT"=. -Wno-deprecated-declarations -Wno-shorten-64-to-32)

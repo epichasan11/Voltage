@@ -2,6 +2,8 @@ export TARGET = iphone:clang:16.5:15.0
 export ARCHS = arm64
 export DEBUG = 0
 export FINALPACKAGE = 1
+# Keep compiler and Logos warnings non-fatal so SDK deprecations never block a build.
+export GO_EASY_ON_ME = 1
 
 THEOS_MAKE_PATH := $(THEOS)/makefiles
 include $(THEOS)/makefiles/common.mk

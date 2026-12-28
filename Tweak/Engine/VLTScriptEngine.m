@@ -4,6 +4,7 @@
 #import "VLTConfig.h"
 #import "VLTLogger.h"
 #import "VLTScriptStore.h"
+#import "Tweak.h"
 
 #import <QuartzCore/QuartzCore.h>
 #import <lua.h>
