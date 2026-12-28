@@ -47,6 +47,7 @@ signiert und als fertige `.ipa` verpackt.
 Voltage/
 ├── .github/workflows/build.yml    CI: quality → dylib → ipa (+ Release)
 ├── .github/workflows/icons.yml    AppIcon.appiconset neu generieren und committen
+├── .github/workflows/retry-macos.yml  Build nach fehlendem macOS-Runner erneut starten
 ├── Tweak/
 │   ├── Makefile                   Theos (TWEAK_NAME = Voltage, arm64, iOS 15+)
 │   ├── Voltage.xm                 Logos-Hooks: CADisplayLink, CAMetalLayer, NSURLSession
@@ -101,6 +102,8 @@ Der Lua-State ist eingeschränkt: `io`, `package`, `require`, `dofile`, `loadfil
 | `quality` | `ubuntu-latest` | `bash -n` für alle Skripte, `py_compile`, 15 Tool-Unit-Tests, Pipeline-Tests (`fetch → inject → sign → package` mit Mach-O-Stubs), Lua-5.1-Host-Tests |
 | `dylib` | `macos-15` | Toolchain installieren, `Scripts/build.sh` (Theos, arm64), Mach-O-Prüfung (Dylib, arm64, keine Jailbreak-Abhängigkeiten), Dylib-Artefakt |
 | `ipa` | `macos-15` | Dylib-Artefakt laden, Roblox-IPA besorgen, injizieren, Secrets dekodieren, signieren, Changelog, IPA-Artefakt, optional GitHub-Release |
+
+Zusätzlich startet `.github/workflows/retry-macos.yml` (Trigger `workflow_run`) einen fehlgeschlagenen Build automatisch neu, wenn ein macOS-Job mangels Runner nie gestartet ist (Details unter [Troubleshooting](#troubleshooting)).
 
 ### Trigger und Inputs (`workflow_dispatch`)
 
@@ -157,7 +160,7 @@ Ohne `VOLTAGE_P12_BASE64` und `VOLTAGE_PROVISIONING_PROFILE_BASE64` baut die CI 
 
 ### Abweichung von der Vorgabe `macos-14`
 
-Die Vorgabe nennt `macos-14` (arm64). GitHub hat `macos-14` für öffentliche Repositories zum 2. Dezember 2025 eingestellt; die Runner stehen nicht mehr zur Verfügung. Die Workflows nutzen deshalb `macos-15` (arm64). `Scripts/install-tools-macos.sh` bricht auf Nicht-Darwin- oder Nicht-arm64-Runnern mit einer klaren Fehlermeldung ab, damit ein falscher Runner nie unbemerkt eine x86_64-Dylib baut.
+Die Vorgabe nennt `macos-14` (arm64). GitHub hat das Image `macos-14` zum 2. November 2026 eingestellt (Ankündigung am 1. Oktober 2026); die Runner stehen nicht mehr zur Verfügung. Die Workflows nutzen deshalb `macos-15`, das bei GitHub Actions für öffentliche Repositories ein arm64-Apple-Silicon-Runner ist (`macos-15-intel` wäre die x64-Variante). `Scripts/install-tools-macos.sh` bricht auf Nicht-Darwin- oder Nicht-arm64-Runnern mit einer klaren Fehlermeldung ab, damit ein falscher Runner nie unbemerkt eine x86_64-Dylib baut.
 
 ## Sideloading
 
@@ -235,6 +238,16 @@ Gespeichert in `Application Support/Voltage/config.json` (und `NSUserDefaults`),
 FastFlags werden nur bei `graphicsPreset != 4` geschrieben, nach `Library/Application Support/ClientSettings/ClientAppSettings.json` im Roblox-Container. Bei Preset 4 (Ultra) entfernt Voltage nur die von ihm gesetzten Schlüssel und lässt fremde Einträge unangetastet.
 
 Logs liegen unter `Application Support/Voltage/Voltage.log` und rotieren bei 512 KB.
+
+## Troubleshooting
+
+### macOS-Job bleibt `queued` und wird ohne Schritt abgebrochen
+
+Seit November/Dezember 2026 sind GitHubs gehostete Apple-Silicon-Runner (`macos-15`, `macos-26`, `macos-latest`) knapp. Ein macOS-Job wartet dann bis zu 15 Minuten auf eine Maschine und endet mit `cancelled` oder `failure`, ohne einen einzigen Schritt ausgeführt zu haben (`steps: []`, kein `runner_name`). Das ist kein Fehler im Code.
+
+- `.github/workflows/retry-macos.yml` erkennt genau diesen Fall (ein macOS-Job mit `labels: [macos-15]`, ohne Schritte und ohne Runner) und startet den Build automatisch neu, bis zu 7 Wiederholungen (`run_attempt < 8`). Echte Build-Fehler mit ausgeführten Schritten werden nicht wiederholt.
+- Alternativ den Run manuell über *Re-run jobs* neu starten, bis ein Runner zugeteilt wird.
+- Der Job `dylib` gibt im Schritt *Show runner architecture* `arm64` aus; der Build bricht auf anderen Architekturen ab, statt eine unbrauchbare Dylib zu erzeugen.
 
 ## Rechtshinweis
 

@@ -1,0 +1,70 @@
+name: Retry macOS runner shortage
+
+# GitHub's hosted Apple silicon (arm64) macOS runners are capacity-constrained
+# (see README, "Troubleshooting"). When a Build run fails only because a macOS
+# job never got a runner, this workflow re-runs the Build once more, up to a
+# fixed attempt limit. Real build failures (a job that ran steps) are never
+# retried here.
+
+on:
+  workflow_run:
+    workflows: ["Build"]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 8
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run Build when a macOS job was cancelled without a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          DECISION="$(python3 - "$REPO" "$RUN_ID" <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.request
+
+          repo, run_id = sys.argv[1], sys.argv[2]
+          request = urllib.request.Request(
+              "https://api.github.com/repos/%s/actions/runs/%s/jobs?per_page=100" % (repo, run_id),
+              headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                  "User-Agent": "Voltage-CI",
+              },
+          )
+          with urllib.request.urlopen(request) as response:
+              jobs = json.load(response)["jobs"]
+          missing_runner = []
+          for job in jobs:
+              labels = [str(label).lower() for label in job.get("labels", [])]
+              is_macos = any(label.startswith("macos") for label in labels)
+              no_steps = not job.get("steps")
+              no_runner = not job.get("runner_name")
+              cancelled = job.get("conclusion") in ("cancelled", "failure")
+              if is_macos and no_steps and no_runner and cancelled:
+                  missing_runner.append(job.get("name", "?"))
+          if missing_runner:
+              print("retry")
+              print("Kein Runner fuer: " + ", ".join(missing_runner), file=sys.stderr)
+          else:
+              print("skip")
+          PY
+          )"
+          if [[ "$DECISION" != "retry" ]]; then
+            echo "Build failed after running jobs (attempt $ATTEMPT); no runner was missing. No retry."
+            exit 0
+          fi
+          echo "macOS runner not assigned (attempt $ATTEMPT of 8). Re-running Build $RUN_ID."
+          gh run rerun "$RUN_ID" --repo "$REPO"
