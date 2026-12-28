@@ -32,7 +32,7 @@ jobs:
           name: ${{ inputs.artifact_name }}
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
-          path: dist
+          path: artifact
 
       - name: Verify and upload release assets
         env:
@@ -40,7 +40,9 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          cd dist
+          mkdir -p upload
+          find artifact -type f \( -name 'Voltage-*.ipa' -o -name 'Voltage-*.ipa.sha256' -o -name 'build-info.txt' \) -exec cp {} upload/ \;
+          cd upload
           ls -la
           sha256sum -c Voltage-*.ipa.sha256
           gh release upload "$TAG" Voltage-*.ipa Voltage-*.ipa.sha256 build-info.txt --repo "$GITHUB_REPOSITORY" --clobber
