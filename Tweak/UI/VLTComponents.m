@@ -186,9 +186,9 @@ UIView *VLTMakingHairline(void) {
 	configuration.imagePlacement = NSDirectionalRectEdgeLeading;
 	configuration.titleLineBreakMode = NSLineBreakByTruncatingTail;
 	UIFont *font = [VLTTheme roundedFontOfSize:fontSize weight:weight];
-	configuration.titleTextAttributesTransformer = ^NSAttributedString *(NSAttributedString *incoming) {
-		NSMutableAttributedString *out = [incoming mutableCopy];
-		[out addAttribute:NSFontAttributeName value:font range:NSMakeRange(0, out.length)];
+	configuration.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey, id> *(NSDictionary<NSAttributedStringKey, id> *incoming) {
+		NSMutableDictionary<NSAttributedStringKey, id> *out = [incoming mutableCopy];
+		out[NSFontAttributeName] = font;
 		return out;
 	};
 	self.configuration = configuration;

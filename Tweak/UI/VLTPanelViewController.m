@@ -197,9 +197,9 @@
 			UIColor *accent = VLTTheme.accentColor;
 			updated.baseForegroundColor = updatedButton.selected ? accent : [UIColor colorWithWhite:0.62 alpha:1.0];
 			UIFont *font = [VLTTheme roundedFontOfSize:10.5 weight:(updatedButton.selected ? UIFontWeightSemibold : UIFontWeightMedium)];
-			updated.titleTextAttributesTransformer = ^NSAttributedString *(NSAttributedString *incoming) {
-				NSMutableAttributedString *out = [incoming mutableCopy];
-				[out addAttribute:NSFontAttributeName value:font range:NSMakeRange(0, out.length)];
+			updated.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey, id> *(NSDictionary<NSAttributedStringKey, id> *incoming) {
+				NSMutableDictionary<NSAttributedStringKey, id> *out = [incoming mutableCopy];
+				out[NSFontAttributeName] = font;
 				return out;
 			};
 			updatedButton.configuration = updated;
@@ -275,11 +275,6 @@
 	if (self.onRequestClose) self.onRequestClose();
 }
 
-- (void)dismissKeyboard {
-	if (!self.isViewLoaded) return;
-	[self.view endEditing:YES];
-}
-
 - (void)headerPanned:(UIPanGestureRecognizer *)pan {
 	UIView *container = self.view.superview ?: self.view;
 	CGPoint translation = [pan translationInView:container];
@@ -300,6 +295,11 @@
 			} completion:nil];
 		}
 	}
+}
+
+- (void)dismissKeyboard {
+	if (!self.isViewLoaded) return;
+	[self.view endEditing:YES];
 }
 
 #pragma mark - Tabs and theme
