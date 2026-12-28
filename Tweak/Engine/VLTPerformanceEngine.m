@@ -22,6 +22,14 @@
 #import <sys/socket.h>
 #import <unistd.h>
 
+/* Darwin does not define the IPTOS_* DSCP presets that Linux ships. */
+#ifndef IPTOS_LOWDELAY
+#define IPTOS_LOWDELAY 0x10
+#endif
+#ifndef IPTOS_THROUGHPUT
+#define IPTOS_THROUGHPUT 0x08
+#endif
+
 NSString *const VLTMetricsDidUpdateNotification = @"com.voltage.metrics.didUpdate";
 
 /* ------------------------------------------------------------------------- */
@@ -390,7 +398,7 @@ static double vltMachMillis(uint64_t start, uint64_t end) {
 	}
 	configuration.HTTPShouldUsePipelining = YES;
 	configuration.HTTPMaximumConnectionsPerHost = MAX(configuration.HTTPMaximumConnectionsPerHost, 8);
-	configuration.networkServiceType = NSURLNetworkServiceTypeResponsive;
+	configuration.networkServiceType = NSURLNetworkServiceTypeResponsiveAV;
 }
 
 /* ------------------------------------------------------------------------- */
