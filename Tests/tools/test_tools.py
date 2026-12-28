@@ -125,7 +125,7 @@ class InspectMachOTests(unittest.TestCase):
         self.assertEqual(len(problems), 1)
 
     def test_forbidden_dependency(self):
-        info = inspect_macho.inspect_bytes(make_macho(dylibs=["/usr/lib/libSystem.B.dylib"]))
+        info = inspect_macho.inspect_bytes(make_macho(dylibs=["/usr/lib/libsubstrate.dylib"]))
         problems = inspect_macho.validate(info, forbid_substrings=("substrate",))
         self.assertEqual(len(problems), 1)
 
