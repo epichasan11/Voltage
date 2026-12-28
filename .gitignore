@@ -1,0 +1,31 @@
+# Build input and output
+IPA/*
+!IPA/.gitkeep
+build/
+dist/
+Frameworks/
+Tweak/.theos/
+.theos/
+*.ipa
+*.dylib
+*.deb
+*.log
+
+# Lua source cache
+vendor-cache/
+
+# Signing material — never commit certificates or profiles
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+*.cer
+*.key
+AuthKey_*.p8
+secrets/
+
+# macOS / editors
+.DS_Store
+.idea/
+.vscode/
+*.xcuserstate
