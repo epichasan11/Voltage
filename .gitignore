@@ -13,6 +13,8 @@ Tweak/.theos/
 
 # Lua source cache
 vendor-cache/
+.ci/
+theos/
 
 # Signing material — never commit certificates or profiles
 *.p12
