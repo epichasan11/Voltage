@@ -30,7 +30,7 @@ export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "$ROOT" log -1 --format=
 export ZERO_AR_DATE=1
 export LC_ALL=C
 
-"$ROOT/Scripts/prepare-lua.sh" ios
+bash "$ROOT/Scripts/prepare-lua.sh" ios
 mkdir -p "$OUT"
 
 echo "Building Voltage ${VERSION} (${BUILD}) with Theos..."

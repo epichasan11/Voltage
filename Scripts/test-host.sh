@@ -4,7 +4,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CC="${CC:-cc}"
-"$ROOT/Scripts/prepare-lua.sh" host >/dev/null
+bash "$ROOT/Scripts/prepare-lua.sh" host >/dev/null
 LUA_SRC="$ROOT/build/lua-src-5.1.5/lua-5.1.5/src"
 OUT="$ROOT/build/host-tests"
 mkdir -p "$OUT"

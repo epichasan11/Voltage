@@ -55,37 +55,37 @@ PY
 chmod +x "$STUB/insert_dylib" "$STUB/ldid"
 
 # --- fetch -----------------------------------------------------------------
-if ROBLOX_IPA_URL="" ROBLOX_IPA_LOCAL="$TMP/missing.ipa" "$ROOT/Scripts/fetch-ipa.sh" "$TMP/missing-out.ipa" >/dev/null 2>"$TMP/fetch.err"; then
+if ROBLOX_IPA_URL="" ROBLOX_IPA_LOCAL="$TMP/missing.ipa" bash "$ROOT/Scripts/fetch-ipa.sh" "$TMP/missing-out.ipa" >/dev/null 2>"$TMP/fetch.err"; then
 	fail "fetch-ipa.sh must fail when no IPA input exists"
 fi
 grep -q "no Roblox IPA build input found" "$TMP/fetch.err" || fail "missing clear error for missing IPA"
-FETCH_OUT="$(ROBLOX_IPA_URL="" ROBLOX_IPA_LOCAL="$TMP/roblox.ipa" "$ROOT/Scripts/fetch-ipa.sh" "$TMP/input.ipa")"
+FETCH_OUT="$(ROBLOX_IPA_URL="" ROBLOX_IPA_LOCAL="$TMP/roblox.ipa" bash "$ROOT/Scripts/fetch-ipa.sh" "$TMP/input.ipa")"
 grep -q "IPA input validated" <<<"$FETCH_OUT" || fail "fetch-ipa.sh rejected a valid input"
-ROBLOX_IPA_URL="" ROBLOX_IPA_LOCAL="$TMP/wrong-id.ipa" "$ROOT/Scripts/fetch-ipa.sh" "$TMP/wrong-out.ipa" >/dev/null 2>&1 && fail "wrong bundle id accepted"
+ROBLOX_IPA_URL="" ROBLOX_IPA_LOCAL="$TMP/wrong-id.ipa" bash "$ROOT/Scripts/fetch-ipa.sh" "$TMP/wrong-out.ipa" >/dev/null 2>&1 && fail "wrong bundle id accepted"
 
 export LDID_LOG="$TMP/ldid.log"
 
 # --- injection errors ------------------------------------------------------
-if PATH="$STUB:$PATH" "$ROOT/Scripts/inject.sh" "$TMP/encrypted.ipa" "$TMP/Voltage.dylib" "$TMP/work-enc" >/dev/null 2>"$TMP/enc.err"; then
+if PATH="$STUB:$PATH" bash "$ROOT/Scripts/inject.sh" "$TMP/encrypted.ipa" "$TMP/Voltage.dylib" "$TMP/work-enc" >/dev/null 2>"$TMP/enc.err"; then
 	fail "encrypted IPA accepted"
 fi
 grep -qi "FairPlay" "$TMP/enc.err" || fail "encrypted IPA error is not clear: $(cat "$TMP/enc.err")"
-if PATH="$STUB:$PATH" "$ROOT/Scripts/inject.sh" "$TMP/patched.ipa" "$TMP/Voltage.dylib" "$TMP/work-patched" >/dev/null 2>"$TMP/patched.err"; then
+if PATH="$STUB:$PATH" bash "$ROOT/Scripts/inject.sh" "$TMP/patched.ipa" "$TMP/Voltage.dylib" "$TMP/work-patched" >/dev/null 2>"$TMP/patched.err"; then
 	fail "already patched IPA accepted"
 fi
-if PATH="$STUB:$PATH" "$ROOT/Scripts/inject.sh" "$TMP/wrong-id.ipa" "$TMP/Voltage.dylib" "$TMP/work-wrong" >/dev/null 2>&1; then
+if PATH="$STUB:$PATH" bash "$ROOT/Scripts/inject.sh" "$TMP/wrong-id.ipa" "$TMP/Voltage.dylib" "$TMP/work-wrong" >/dev/null 2>&1; then
 	fail "wrong bundle id accepted by inject.sh"
 fi
 
 # --- happy path (ad-hoc) ---------------------------------------------------
 WORK="$TMP/work"
 LOG="$TMP/ldid.log"
-INJECT_OUT="$(PATH="$STUB:$PATH" "$ROOT/Scripts/inject.sh" "$TMP/input.ipa" "$TMP/Voltage.dylib" "$WORK")"
+INJECT_OUT="$(PATH="$STUB:$PATH" bash "$ROOT/Scripts/inject.sh" "$TMP/input.ipa" "$TMP/Voltage.dylib" "$WORK")"
 grep -q "Injected @executable_path/Frameworks/Voltage.dylib" <<<"$INJECT_OUT" || fail "inject.sh did not report the injected dylib"
 [[ -f "$WORK/inject.env" ]] || fail "inject.env missing"
 [[ -s "$WORK/entitlements.plist" ]] || fail "entitlements missing"
 OUT="$TMP/out"
-SIGN_OUT="$(PATH="$STUB:$PATH" "$ROOT/Scripts/sign.sh" "$WORK" "$OUT" "1.2.3" "7")"
+SIGN_OUT="$(PATH="$STUB:$PATH" bash "$ROOT/Scripts/sign.sh" "$WORK" "$OUT" "1.2.3" "7")"
 grep -q "(adhoc)" <<<"$SIGN_OUT" || fail "sign.sh did not select ad-hoc mode"
 IPA="$OUT/Voltage-1.2.3-7-adhoc.ipa"
 [[ -f "$IPA" ]] || fail "ad-hoc IPA missing"
@@ -121,7 +121,7 @@ PY
 chmod +x "$STUB/zsign"
 touch "$TMP/cert.p12" "$TMP/profile.mobileprovision"
 OUT2="$TMP/out-signed"
-SIGN2_OUT="$(VOLTAGE_P12="$TMP/cert.p12" VOLTAGE_PROFILE="$TMP/profile.mobileprovision" VOLTAGE_P12_PASSWORD="pw" PATH="$STUB:$PATH" "$ROOT/Scripts/sign.sh" "$WORK" "$OUT2" "1.2.3" "7")"
+SIGN2_OUT="$(VOLTAGE_P12="$TMP/cert.p12" VOLTAGE_PROFILE="$TMP/profile.mobileprovision" VOLTAGE_P12_PASSWORD="pw" PATH="$STUB:$PATH" bash "$ROOT/Scripts/sign.sh" "$WORK" "$OUT2" "1.2.3" "7")"
 grep -q "(signed)" <<<"$SIGN2_OUT" || fail "sign.sh did not select signed mode"
 IPA2="$OUT2/Voltage-1.2.3-7-signed.ipa"
 [[ -f "$IPA2" ]] || fail "signed IPA missing"
@@ -129,7 +129,7 @@ IPA2="$OUT2/Voltage-1.2.3-7-signed.ipa"
 VERIFY2_OUT="$(python3 "$ROOT/Scripts/tools/verify_ipa.py" "$IPA2")"
 grep -q "Info.plist unchanged" <<<"$VERIFY2_OUT" || fail "verify_ipa failed on signed IPA"
 # PACKAGING_MODE=explicit keeps stub test honest: no secrets must not silently produce signed mode.
-if VOLTAGE_PROFILE="$TMP/profile.mobileprovision" PATH="$STUB:$PATH" "$ROOT/Scripts/sign.sh" "$WORK" "$OUT2" >/dev/null 2>&1; then
+if VOLTAGE_PROFILE="$TMP/profile.mobileprovision" PATH="$STUB:$PATH" bash "$ROOT/Scripts/sign.sh" "$WORK" "$OUT2" >/dev/null 2>&1; then
 	fail "incomplete signing secrets accepted"
 fi
 
