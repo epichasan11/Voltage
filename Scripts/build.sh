@@ -54,7 +54,9 @@ python3 "$ROOT/Scripts/tools/inspect_macho.py" "$OUT/Voltage.dylib" \
 	--forbid-dylib-substring ellekit \
 	--forbid-dylib-substring /orion \
 	--forbid-dylib-substring libhooker
-if otool -L "$OUT/Voltage.dylib" | grep -Eiq 'substrate|ellekit|libhooker|/orion'; then
+# The first otool -L line is the dylib's own install name (Theos uses the
+# MobileSubstrate directory by convention), not a linked dependency.
+if otool -L "$OUT/Voltage.dylib" | tail -n +2 | grep -Eiq 'substrate|ellekit|libhooker|/orion'; then
 	echo "error: Voltage.dylib links a jailbreak-only hook runtime" >&2
 	exit 1
 fi
