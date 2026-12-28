@@ -223,17 +223,17 @@ static void vlt_push_new_instance(lua_State *L, const char *class_name,
 	lua_pushlightuserdata(L, (void *)&vlt_key_name);
 	lua_pushstring(L, name && *name ? name : class_name);
 	lua_rawset(L, inst);
+	lua_pushlightuserdata(L, (void *)&vlt_key_children);
+	lua_newtable(L);
+	lua_rawset(L, inst);
+	lua_pushlightuserdata(L, (void *)&vlt_key_props);
+	lua_newtable(L);
+	lua_rawset(L, inst);
 	lua_pushlightuserdata(L, (void *)&vlt_key_destroyed);
 	lua_pushboolean(L, 0);
 	lua_rawset(L, inst);
 	lua_pushlightuserdata(L, (void *)&vlt_key_parent);
 	lua_pushnil(L);
-	lua_rawset(L, inst);
-	lua_pushlightuserdata(L, (void *)&vlt_key_props);
-	lua_newtable(L);
-	lua_rawset(L, inst);
-	lua_pushlightuserdata(L, (void *)&vlt_key_children);
-	lua_newtable(L);
 	lua_rawset(L, inst);
 	luaL_getmetatable(L, VLT_INSTANCE_MT);
 	lua_setmetatable(L, inst);
@@ -258,7 +258,7 @@ static void vlt_destroy_instance(lua_State *L, int inst_idx) {
 	vlt_push_hidden(L, inst_idx, &vlt_key_children);
 	lua_newtable(L);
 	snapshot = lua_gettop(L);
-	count = (int)lua_objlen(L, top + 1);
+	count = (int)lua_objlen(L, top + 2 - 1); /* children table is right below snapshot */
 	for (i = 1; i <= count; i++) {
 		lua_rawgeti(L, top + 1, i);
 		lua_rawseti(L, snapshot, i);
@@ -844,7 +844,7 @@ static int vlt_wait(lua_State *L) {
 	double start, remaining;
 	if (isnan(seconds) || seconds < 0.0) luaL_error(L, "wait: duration must be >= 0");
 	if (seconds > VLT_MAX_WAIT_SECONDS) {
-		luaL_error(L, "wait: duration is capped at %.0f seconds per call", VLT_MAX_WAIT_SECONDS);
+		luaL_error(L, "wait: duration is capped at %d seconds per call", (int)VLT_MAX_WAIT_SECONDS);
 	}
 	start = vlt_monotonic();
 	remaining = seconds;
