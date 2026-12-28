@@ -1,0 +1,63 @@
+name: Icons
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  icons:
+    name: Regenerate AppIcon.appiconset
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow
+        run: python3 -m pip install --disable-pip-version-check "Pillow==13.0.0"
+
+      - name: Generate icon set
+        run: python3 Scripts/tools/generate_icon.py
+
+      - name: Validate icon set
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from PIL import Image
+
+          out = Path("Resources/AppIcon.appiconset")
+          contents = json.loads((out / "Contents.json").read_text(encoding="utf-8"))
+          expected = {"20": 20, "29": 29, "40": 40, "58": 58, "60": 60, "76": 76,
+                      "80": 80, "87": 87, "120": 120, "152": 152, "167": 167,
+                      "180": 180, "1024": 1024}
+          files = {entry["filename"] for entry in contents["images"]}
+          if files != {f"icon-{size}.png" for size in expected}:
+              raise SystemExit(f"Contents.json references unexpected files: {sorted(files)}")
+          for size, pixels in expected.items():
+              path = out / f"icon-{size}.png"
+              with Image.open(path) as img:
+                  if img.size != (pixels, pixels) or img.format != "PNG":
+                      raise SystemExit(f"{path.name}: unexpected image {img.size} {img.format}")
+          print("Icon set validated: 13 PNG sizes and Contents.json")
+          PY
+
+      - name: Commit icon set
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Resources/AppIcon.appiconset
+          if git diff --cached --quiet; then
+            echo "Icon set is already up to date."
+            exit 0
+          fi
+          git commit -m "chore(assets): regenerate app icon set"
+          git push
