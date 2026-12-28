@@ -48,18 +48,15 @@ cp "$DYLIB" "$OUT/Voltage.dylib"
 chmod 755 "$OUT/Voltage.dylib"
 
 # Fail early if the tweak accidentally depends on jailbreak runtimes.
+# inspect_macho.py scans every LC_LOAD_DYLIB entry. The dylib's own install
+# name (LC_ID_DYLIB, /Library/MobileSubstrate/... by Theos convention) is not
+# a linked dependency and is ignored by that check.
 python3 "$ROOT/Scripts/tools/inspect_macho.py" "$OUT/Voltage.dylib" \
 	--expect-filetype dylib --require-arm64 \
 	--forbid-dylib-substring substrate \
 	--forbid-dylib-substring ellekit \
 	--forbid-dylib-substring /orion \
 	--forbid-dylib-substring libhooker
-# The first otool -L line is the dylib's own install name (Theos uses the
-# MobileSubstrate directory by convention), not a linked dependency.
-if otool -L "$OUT/Voltage.dylib" | tail -n +2 | grep -Eiq 'substrate|ellekit|libhooker|/orion'; then
-	echo "error: Voltage.dylib links a jailbreak-only hook runtime" >&2
-	exit 1
-fi
 if nm -u "$OUT/Voltage.dylib" | grep -Eq '_(MSHook|MSFindSymbol|MSGetImageByName)'; then
 	echo "error: Voltage.dylib has unresolved MobileSubstrate symbols" >&2
 	exit 1
