@@ -8,6 +8,7 @@
 #import <limits.h>
 #import <mach/mach.h>
 #import <mach/mach_host.h>
+#import <mach/mach_time.h>
 #import <mach/task_info.h>
 #import <malloc/malloc.h>
 #import <math.h>
@@ -151,7 +152,7 @@ static double vltMachMillis(uint64_t start, uint64_t end) {
 	double _lastAppliedRenderScale;
 }
 @property (atomic, strong, readwrite) VLTConfig *activeConfig;
-@property (atomic, assign, readwrite) unsigned long long reclaimedBytesTotal;
+@property (nonatomic, assign, readwrite) unsigned long long reclaimedBytesTotal;
 @end
 
 @implementation VLTPerformanceEngine
