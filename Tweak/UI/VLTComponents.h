@@ -29,7 +29,7 @@ typedef NS_ENUM(NSInteger, VLTPillStyle) {
 @end
 
 @interface VLTAccentSegmentedControl : UISegmentedControl
-- (instancetype)initWithItems:(NSArray<NSString *> *)items;
+- (instancetype)initWithItems:(nullable NSArray<NSString *> *)items;
 - (void)refreshAppearance;
 @end
 
