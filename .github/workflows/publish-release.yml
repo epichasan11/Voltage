@@ -1,0 +1,47 @@
+name: Publish release assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run-ID des Build-Workflows mit dem IPA-Artefakt"
+        required: true
+        type: string
+      artifact_name:
+        description: "Name des IPA-Artefakts"
+        required: true
+        type: string
+      tag:
+        description: "Release-Tag"
+        required: true
+        default: "v1.0.0"
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    name: Upload IPA to GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download IPA artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: dist
+
+      - name: Verify and upload release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          cd dist
+          ls -la
+          sha256sum -c Voltage-*.ipa.sha256
+          gh release upload "$TAG" Voltage-*.ipa Voltage-*.ipa.sha256 build-info.txt --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | [.name, .size] | @tsv'
