@@ -383,25 +383,6 @@ static double vltMachMillis(uint64_t start, uint64_t end) {
 }
 
 /* ------------------------------------------------------------------------- */
-#pragma mark - NSURLSessionConfiguration policy
-
-- (void)tuneSessionConfiguration:(NSURLSessionConfiguration *)configuration {
-	if (!configuration) return;
-	VLTConfig *config = self.activeConfig;
-	if (!config.networkOptimizationEnabled) return;
-	double seconds = MAX(0.1, MIN(5.0, (double)config.networkIntervalMs / 1000.0));
-	if (configuration.timeoutIntervalForRequest <= 0.0 || configuration.timeoutIntervalForRequest > seconds * 4.0) {
-		configuration.timeoutIntervalForRequest = seconds * 4.0;
-	}
-	if (configuration.timeoutIntervalForResource <= 0.0 || configuration.timeoutIntervalForResource > MAX(15.0, seconds * 20.0)) {
-		configuration.timeoutIntervalForResource = MAX(15.0, seconds * 20.0);
-	}
-	configuration.HTTPShouldUsePipelining = YES;
-	configuration.HTTPMaximumConnectionsPerHost = MAX(configuration.HTTPMaximumConnectionsPerHost, 8);
-	configuration.networkServiceType = NSURLNetworkServiceTypeResponsiveAV;
-}
-
-/* ------------------------------------------------------------------------- */
 #pragma mark - FastFlags for graphics overrides
 
 - (NSString *)clientSettingsPath {
