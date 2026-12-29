@@ -42,9 +42,6 @@ FOUNDATION_EXPORT NSString *const VLTMetricsDidUpdateNotification;
 - (CGSize)adjustedDrawableSize:(CGSize)size forLayer:(id)layer;
 - (void)noteFramePresented;
 
-/* NSURLSessionConfiguration policy (called from Logos hook in Voltage.xm). */
-- (void)tuneSessionConfiguration:(NSURLSessionConfiguration *)configuration;
-
 @end
 
 NS_ASSUME_NONNULL_END

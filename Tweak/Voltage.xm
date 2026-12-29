@@ -61,26 +61,6 @@
 
 %end
 
-/*
- * Network tuning applies to configurations at session creation time.
- * Existing sessions keep their options until Roblox creates a new one.
- */
-%hook NSURLSession
-
-+ (NSURLSession *)sessionWithConfiguration:(NSURLSessionConfiguration *)configuration {
-	[VLTPerformanceEngine.shared tuneSessionConfiguration:configuration];
-	return %orig;
-}
-
-+ (NSURLSession *)sessionWithConfiguration:(NSURLSessionConfiguration *)configuration
-								  delegate:(id)delegate
-							 delegateQueue:(NSOperationQueue *)queue {
-	[VLTPerformanceEngine.shared tuneSessionConfiguration:configuration];
-	return %orig;
-}
-
-%end
-
 %ctor {
 	@autoreleasepool {
 		[VLTBootstrap startEarly];

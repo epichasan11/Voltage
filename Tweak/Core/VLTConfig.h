@@ -21,7 +21,6 @@ FOUNDATION_EXPORT NSString *VLTDataDirectory(void);
 @property (nonatomic, assign) BOOL networkOptimizationEnabled;
 @property (nonatomic, assign) BOOL disableNagle;
 @property (nonatomic, assign) BOOL prioritizePackets;
-@property (nonatomic, assign) NSInteger networkIntervalMs;      // 100 ... 2000
 @property (nonatomic, assign) BOOL autoMemoryClean;
 @property (nonatomic, assign) BOOL hudEnabled;
 @property (nonatomic, assign) double hudX;                      // normalized 0 ... 1
