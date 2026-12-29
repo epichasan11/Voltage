@@ -37,12 +37,12 @@ while IFS= read -r subject; do
 	esac
 	line="- $subject"
 	case "$subject" in
-		feat:*|feat\(*\)) FEATS="${FEATS}${line}"$'\n' ;;
-		fix:*|fix\(*\)) FIXES="${FIXES}${line}"$'\n' ;;
-		perf:*|perf\(*\)) PERF="${PERF}${line}"$'\n' ;;
+		feat:*|feat\(*\)*) FEATS="${FEATS}${line}"$'\n' ;;
+		fix:*|fix\(*\)*) FIXES="${FIXES}${line}"$'\n' ;;
+		perf:*|perf\(*\)*) PERF="${PERF}${line}"$'\n' ;;
 		*) OTHER="${OTHER}${line}"$'\n' ;;
 	esac
-done < <(git log --no-merges --pretty=format:'%s' "$RANGE" 2>/dev/null || git log --no-merges --pretty=format:'%s' -n 30)
+done < <(git log --no-merges --pretty=tformat:'%s' "$RANGE" 2>/dev/null || git log --no-merges --pretty=tformat:'%s' -n 30)
 
 PIN_VERSION="$(python3 "$ROOT/Scripts/tools/roblox_source.py" --field version)"
 PIN_URL="$(python3 "$ROOT/Scripts/tools/roblox_source.py" --field url)"
