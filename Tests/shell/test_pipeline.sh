@@ -61,6 +61,19 @@ fi
 grep -q "no Roblox IPA build input found" "$TMP/fetch.err" || fail "missing clear error for missing IPA"
 FETCH_OUT="$(ROBLOX_IPA_URL="" ROBLOX_IPA_LOCAL="$TMP/roblox.ipa" bash "$ROOT/Scripts/fetch-ipa.sh" "$TMP/input.ipa")"
 grep -q "IPA input validated" <<<"$FETCH_OUT" || fail "fetch-ipa.sh rejected a valid input"
+[[ -f "$TMP/roblox-source.env" ]] || fail "fetch-ipa.sh did not write build metadata"
+grep -q "^ROBLOX_BASE_VERSION=2.751.1587$" "$TMP/roblox-source.env" || fail "fetch-ipa.sh recorded the wrong Roblox version"
+grep -q "^ROBLOX_BASE_SHA256=[0-9a-f]\{64\}$" "$TMP/roblox-source.env" || fail "fetch-ipa.sh did not record the Roblox SHA-256"
+FIXTURE_SHA="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$TMP/roblox.ipa")"
+ROBLOX_IPA_URL="" ROBLOX_IPA_LOCAL="$TMP/roblox.ipa" ROBLOX_IPA_SHA256="$FIXTURE_SHA" bash "$ROOT/Scripts/fetch-ipa.sh" "$TMP/input-sha.ipa" >/dev/null || fail "fetch-ipa.sh rejected a matching SHA-256"
+if ROBLOX_IPA_URL="" ROBLOX_IPA_LOCAL="$TMP/roblox.ipa" ROBLOX_IPA_SHA256="$(printf '0%.0s' {1..64})" bash "$ROOT/Scripts/fetch-ipa.sh" "$TMP/input-bad-sha.ipa" >/dev/null 2>"$TMP/sha.err"; then
+	fail "SHA-256 mismatch accepted"
+fi
+grep -q "SHA-256 mismatch" "$TMP/sha.err" || fail "SHA-256 mismatch error is not clear: $(cat "$TMP/sha.err")"
+if ROBLOX_IPA_URL="" ROBLOX_IPA_LOCAL="$TMP/roblox.ipa" ROBLOX_IPA_EXPECTED_VERSION="0.0.0" bash "$ROOT/Scripts/fetch-ipa.sh" "$TMP/input-bad-version.ipa" >/dev/null 2>"$TMP/version.err"; then
+	fail "Roblox version mismatch accepted"
+fi
+grep -q "version mismatch" "$TMP/version.err" || fail "Roblox version mismatch error is not clear: $(cat "$TMP/version.err")"
 ROBLOX_IPA_URL="" ROBLOX_IPA_LOCAL="$TMP/wrong-id.ipa" bash "$ROOT/Scripts/fetch-ipa.sh" "$TMP/wrong-out.ipa" >/dev/null 2>&1 && fail "wrong bundle id accepted"
 
 export LDID_LOG="$TMP/ldid.log"
@@ -132,5 +145,25 @@ grep -q "Info.plist unchanged" <<<"$VERIFY2_OUT" || fail "verify_ipa failed on s
 if VOLTAGE_PROFILE="$TMP/profile.mobileprovision" PATH="$STUB:$PATH" bash "$ROOT/Scripts/sign.sh" "$WORK" "$OUT2" >/dev/null 2>&1; then
 	fail "incomplete signing secrets accepted"
 fi
+
+# --- release notes: real artifacts only, pinned Roblox base included --------
+NOTES_DIST="$TMP/notes-dist"
+mkdir -p "$NOTES_DIST"
+cp "$IPA" "$NOTES_DIST/"
+IPA_SHA="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$IPA")"
+printf '%s  %s\n' "$IPA_SHA" "$(basename "$IPA")" > "$NOTES_DIST/$(basename "$IPA").sha256"
+NOTES="$(DIST_DIR="$NOTES_DIST" ROBLOX_SOURCE_META="$TMP/no-build-metadata.env" bash "$ROOT/Scripts/changelog.sh" "v1.2.3" "1.2.3" "7")"
+grep -q "Voltage-1.2.3-7-adhoc.ipa" <<<"$NOTES" || fail "release notes miss the ad-hoc IPA"
+if grep -q -- "-signed.ipa" <<<"$NOTES"; then
+	fail "release notes mention a signed IPA that was not built"
+fi
+grep -q "Roblox-Basis: \*\*" <<<"$NOTES" || fail "release notes miss the Roblox base"
+LOCK_VERSION="$(python3 "$ROOT/Scripts/tools/roblox_source.py" --field version)"
+LOCK_URL="$(python3 "$ROOT/Scripts/tools/roblox_source.py" --field url)"
+LOCK_SHA="$(python3 "$ROOT/Scripts/tools/roblox_source.py" --field sha256)"
+grep -qF "**${LOCK_VERSION}**" <<<"$NOTES" || fail "release notes miss the pinned Roblox version"
+grep -qF "$LOCK_URL" <<<"$NOTES" || fail "release notes miss the pinned Roblox URL"
+grep -qF "$LOCK_SHA" <<<"$NOTES" || fail "release notes miss the pinned Roblox SHA-256"
+grep -qF "$IPA_SHA" <<<"$NOTES" || fail "release notes miss the IPA checksum"
 
 echo "Pipeline tests passed."

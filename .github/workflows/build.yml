@@ -4,7 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       roblox_ipa_url:
-        description: "Direkte URL zur unverschlüsselten arm64 Roblox-IPA (leer = Repository-Variable/Secret ROBLOX_IPA_URL)"
+        description: "Direkte URL zur unverschlüsselten arm64 Roblox-IPA für einen Einzel-Build (leer = gepinnte Quelle aus roblox-ipa.json)"
+        required: false
+        default: ""
+        type: string
+      roblox_ipa_sha256:
+        description: "SHA-256 für eine abweichende roblox_ipa_url (leer = SHA aus roblox-ipa.json bei gleicher URL, sonst keine Prüfung)"
         required: false
         default: ""
         type: string
@@ -182,16 +187,23 @@ jobs:
         id: ipa_input
         env:
           INPUT_URL: ${{ inputs.roblox_ipa_url }}
-          VAR_URL: ${{ vars.ROBLOX_IPA_URL }}
-          SECRET_URL: ${{ secrets.ROBLOX_IPA_URL }}
-          VAR_SHA: ${{ vars.ROBLOX_IPA_SHA256 }}
-          SECRET_SHA: ${{ secrets.ROBLOX_IPA_SHA256 }}
+          INPUT_SHA: ${{ inputs.roblox_ipa_sha256 }}
         run: |
           set -euo pipefail
-          URL="${INPUT_URL:-${VAR_URL:-$SECRET_URL}}"
-          SHA="${VAR_SHA:-$SECRET_SHA}"
-          if [[ -z "$URL" ]]; then
-            echo "::error::Keine Roblox-IPA-URL. Setze den Input roblox_ipa_url, die Repository-Variable ROBLOX_IPA_URL oder das Repository-Secret ROBLOX_IPA_URL auf eine direkte URL zu einer unverschlüsselten arm64-Roblox-IPA."
+          LOCK_VERSION="$(python3 Scripts/tools/roblox_source.py --field version)"
+          LOCK_URL="$(python3 Scripts/tools/roblox_source.py --field url)"
+          LOCK_SHA="$(python3 Scripts/tools/roblox_source.py --field sha256)"
+          if [[ -n "$INPUT_URL" && "$INPUT_URL" != "$LOCK_URL" ]]; then
+            URL="$INPUT_URL"
+            SHA="${INPUT_SHA:-}"
+            EXPECTED_VERSION=""
+          else
+            URL="${INPUT_URL:-$LOCK_URL}"
+            SHA="${INPUT_SHA:-$LOCK_SHA}"
+            EXPECTED_VERSION="$LOCK_VERSION"
+          fi
+          if [[ -n "$SHA" ]] && { [[ ${#SHA} -ne 64 ]] || [[ "$SHA" =~ [^0-9a-f] ]]; }; then
+            echo "::error::roblox_ipa_sha256 muss aus 64 Kleinbuchstaben-Hexzeichen bestehen."
             exit 1
           fi
           echo "::add-mask::$URL"
@@ -203,10 +215,32 @@ jobs:
           if [[ -n "$SHA" ]]; then
             echo "ROBLOX_IPA_SHA256=$SHA" >> "$GITHUB_ENV"
           fi
-          echo "Roblox-IPA-URL ist gesetzt (Wert maskiert)."
+          if [[ -n "$EXPECTED_VERSION" ]]; then
+            echo "ROBLOX_IPA_EXPECTED_VERSION=$EXPECTED_VERSION" >> "$GITHUB_ENV"
+            echo "Roblox-IPA: gepinnte Quelle ${EXPECTED_VERSION} aus roblox-ipa.json"
+          else
+            echo "::warning::Eigene Roblox-IPA-URL: Version und SHA-256 stammen nicht aus roblox-ipa.json."
+            if [[ -z "$SHA" ]]; then
+              echo "::warning::Kein SHA-256 gesetzt; nur Bundle-ID und IPA-Struktur werden geprüft."
+            fi
+            echo "Roblox-IPA: eigene URL aus Workflow-Input"
+          fi
 
       - name: Fetch and validate Roblox IPA
         run: bash Scripts/fetch-ipa.sh build/roblox.ipa
+
+      - name: Append Roblox base to build info
+        run: |
+          set -euo pipefail
+          test -f build/build-info.txt
+          test -f build/roblox-source.env
+          # shellcheck disable=SC1091
+          . build/roblox-source.env
+          {
+            echo "roblox_version=${ROBLOX_BASE_VERSION}"
+            echo "roblox_ipa_sha256=${ROBLOX_BASE_SHA256}"
+          } >> build/build-info.txt
+          cat build/build-info.txt
 
       - name: Inject Voltage.dylib
         run: bash Scripts/inject.sh build/roblox.ipa build/Voltage.dylib .ci/work
@@ -310,4 +344,4 @@ jobs:
       - name: Clean up secrets and Roblox input
         if: ${{ always() }}
         run: |
-          rm -rf .ci/signing .ci/work build/roblox.ipa build/roblox.ipa.part
+          rm -rf .ci/signing .ci/work build/roblox.ipa build/roblox.ipa.part build/roblox-source.env
