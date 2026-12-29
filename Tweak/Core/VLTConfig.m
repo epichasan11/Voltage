@@ -94,7 +94,6 @@ FOUNDATION_EXPORT NSString *VLTDataDirectory(void) {
 	self.networkOptimizationEnabled = NO;
 	self.disableNagle = YES;
 	self.prioritizePackets = YES;
-	self.networkIntervalMs = 250;
 	self.autoMemoryClean = YES;
 	self.hudEnabled = YES;
 	self.hudX = 0.16;
@@ -163,7 +162,6 @@ FOUNDATION_EXPORT NSString *VLTDataDirectory(void) {
 		@"networkOptimizationEnabled": @(self.networkOptimizationEnabled),
 		@"disableNagle": @(self.disableNagle),
 		@"prioritizePackets": @(self.prioritizePackets),
-		@"networkIntervalMs": @(self.networkIntervalMs),
 		@"autoMemoryClean": @(self.autoMemoryClean),
 		@"hudEnabled": @(self.hudEnabled),
 		@"hudX": @(self.hudX),
@@ -191,7 +189,6 @@ FOUNDATION_EXPORT NSString *VLTDataDirectory(void) {
 	self.networkOptimizationEnabled = VLTBoolValue(dictionary[@"networkOptimizationEnabled"], self.networkOptimizationEnabled);
 	self.disableNagle = VLTBoolValue(dictionary[@"disableNagle"], self.disableNagle);
 	self.prioritizePackets = VLTBoolValue(dictionary[@"prioritizePackets"], self.prioritizePackets);
-	self.networkIntervalMs = VLTClampInteger(dictionary[@"networkIntervalMs"], self.networkIntervalMs, 100, 2000);
 	self.autoMemoryClean = VLTBoolValue(dictionary[@"autoMemoryClean"], self.autoMemoryClean);
 	self.hudEnabled = VLTBoolValue(dictionary[@"hudEnabled"], self.hudEnabled);
 	self.hudX = VLTClampDouble(dictionary[@"hudX"], self.hudX, 0.0, 1.0);

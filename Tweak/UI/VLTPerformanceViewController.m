@@ -28,8 +28,6 @@
 @property (nonatomic, strong) UISwitch *networkSwitch;
 @property (nonatomic, strong) UISwitch *nagleSwitch;
 @property (nonatomic, strong) UISwitch *prioritySwitch;
-@property (nonatomic, strong) UISlider *intervalSlider;
-@property (nonatomic, strong) UILabel *intervalValueLabel;
 @property (nonatomic, copy) NSArray<UIView *> *networkDependentViews;
 
 @property (nonatomic, strong) UISwitch *autoCleanSwitch;
@@ -211,7 +209,7 @@
 	self.networkSwitch = VLTMakingSwitch();
 	[self.networkSwitch addTarget:self action:@selector(networkSwitchChanged:) forControlEvents:UIControlEventValueChanged];
 	[card.stack addArrangedSubview:[self switchRowWithTitle:@"Optimierung aktiv"
-												  subtitle:@"Sockets, Requests und Priorisierung anpassen"
+												  subtitle:@"TCP-Optionen für neue Verbindungen anpassen"
 													toggle:self.networkSwitch]];
 	[card.stack addArrangedSubview:VLTMakingHairline()];
 
@@ -229,24 +227,10 @@
 										   toggle:self.prioritySwitch];
 	[card.stack addArrangedSubview:priorityRow];
 
-	self.intervalValueLabel = VLTMakingLabel(@"", [VLTTheme monoFontOfSize:12.0 weight:UIFontWeightSemibold], VLTTheme.accentColor);
-	self.intervalValueLabel.textAlignment = NSTextAlignmentRight;
-	self.intervalSlider = VLTMakingSlider();
-	self.intervalSlider.minimumValue = 100.0;
-	self.intervalSlider.maximumValue = 2000.0;
-	self.intervalSlider.continuous = YES;
-	[self.intervalSlider addTarget:self action:@selector(intervalSliderChanged:) forControlEvents:UIControlEventValueChanged];
-	UIView *intervalBlock = [self sliderBlockWithTitle:@"Request-Intervall"
-												slider:self.intervalSlider
-											valueLabel:self.intervalValueLabel
-											   minText:@"100 ms"
-											   maxText:@"2000 ms"];
-	[card.stack addArrangedSubview:intervalBlock];
-
-	UILabel *note = VLTMakingLabel(@"Wirkt auf neue Verbindungen und Requests: kürzere Timeouts, HTTP-Pipelining und Socket-Optionen. Bestehende Verbindungen behalten ihre Einstellungen.",
+	UILabel *note = VLTMakingLabel(@"Wirkt auf neue TCP-Verbindungen: TCP_NODELAY (Nagle aus) und Paket-Priorisierung. Request-Timeouts, HTTP-Pipelining und bestehende Verbindungen bleiben unverändert.",
 								   [VLTTheme roundedFontOfSize:11.5 weight:UIFontWeightRegular], VLTTheme.secondaryTextColor);
 	[card.stack addArrangedSubview:note];
-	self.networkDependentViews = @[nagleRow, priorityRow, intervalBlock];
+	self.networkDependentViews = @[nagleRow, priorityRow];
 	[self.contentStack addArrangedSubview:card];
 }
 
@@ -315,7 +299,6 @@
 	self.networkSwitch.on = config.networkOptimizationEnabled;
 	self.nagleSwitch.on = config.disableNagle;
 	self.prioritySwitch.on = config.prioritizePackets;
-	self.intervalSlider.value = (float)config.networkIntervalMs;
 	self.autoCleanSwitch.on = config.autoMemoryClean;
 	self.hudSwitch.on = config.hudEnabled;
 	self.isSyncing = NO;
@@ -349,14 +332,12 @@
 		? [NSString stringWithFormat:@"Texturen: %@. Änderungen werden sofort auf neue und vorhandene Metal-Layer angewendet.", config.textureQualityName]
 		: @"Wähle ein Preset unter Ultra, um Render-Distanz und Texturen zu überschreiben.";
 
-	self.intervalValueLabel.text = [NSString stringWithFormat:@"%ld ms", (long)config.networkIntervalMs];
 	BOOL networkOn = config.networkOptimizationEnabled;
 	for (UIView *view in self.networkDependentViews) {
 		view.alpha = networkOn ? 1.0 : 0.42;
 	}
 	self.nagleSwitch.enabled = networkOn;
 	self.prioritySwitch.enabled = networkOn;
-	self.intervalSlider.enabled = networkOn;
 
 	if (self.lastCleanMB >= 0.0) {
 		self.cleanResultLabel.text = [NSString stringWithFormat:@"Zuletzt frei: %.1f MB • Insgesamt: %.1f MB",
@@ -371,12 +352,12 @@
 	UIColor *accent = VLTTheme.accentColor;
 	self.view.tintColor = accent;
 	UIColor *accentText = VLTTheme.accentColor;
-	for (UILabel *label in @[self.presetValueLabel, self.renderValueLabel, self.intervalValueLabel]) {
+	for (UILabel *label in @[self.presetValueLabel, self.renderValueLabel]) {
 		label.textColor = accentText;
 	}
 	NSArray<UISwitch *> *switches = @[self.fpsSwitch, self.networkSwitch, self.nagleSwitch, self.prioritySwitch, self.autoCleanSwitch, self.hudSwitch];
 	for (UISwitch *toggle in switches) toggle.onTintColor = accent;
-	NSArray<UISlider *> *sliders = @[self.presetSlider, self.renderSlider, self.intervalSlider];
+	NSArray<UISlider *> *sliders = @[self.presetSlider, self.renderSlider];
 	for (UISlider *slider in sliders) slider.minimumTrackTintColor = accent;
 	[self.hudPreview applyTheme];
 	[self refreshFromConfig];
@@ -487,17 +468,6 @@
 	config.prioritizePackets = sender.on;
 	[config save];
 	VLTHapticSelection();
-}
-
-- (void)intervalSliderChanged:(UISlider *)sender {
-	if (self.isSyncing) return;
-	NSInteger ms = (NSInteger)llround((double)sender.value / 50.0) * 50;
-	ms = MAX(100, MIN(2000, ms));
-	[sender setValue:(float)ms animated:NO];
-	VLTConfig *config = VLTConfig.sharedConfig;
-	config.networkIntervalMs = ms;
-	[self updateDynamicUI];
-	[config save];
 }
 
 - (void)autoCleanSwitchChanged:(UISwitch *)sender {

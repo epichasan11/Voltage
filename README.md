@@ -23,7 +23,7 @@ signiert und als fertige `.ipa` verpackt.
 ### Performance-Tab
 - **FPS-Unlocker:** 30 / 60 / 90 / 120 / 144 fps, überschreibt `CADisplayLink` (`preferredFramesPerSecond`, `preferredFrameRateRange`)
 - **Grafik-Preset** von Low bis Ultra (skaliert `CAMetalLayer.drawableSize`), **Render-Distanz** (128–1024 Studs) und **Texture-Quality** über FastFlags in `Library/Application Support/ClientSettings/ClientAppSettings.json`
-- **Netzwerk-Optimierung:** kürzere Request-Intervalle, `TCP_NODELAY` (Nagle aus) und Paket-Priorisierung über `NSURLSessionConfiguration` und `socket`/`connect`-Hooks
+- **Netzwerk-Optimierung:** `TCP_NODELAY` (Nagle aus) und Paket-Priorisierung über `socket`/`connect`-Hooks; Request-Timeouts, HTTP-Pipelining und `NSURLSession`-Konfiguration bleiben unverändert
 - **Memory-Cleaner:** on-demand und automatisch bei Speicherdruck
 - **Live-HUD:** FPS, Frame-Time, RAM, Ping und CPU-Last als schwebendes, verschiebbares Widget (Position wird gespeichert)
 - **Auto-Apply:** gespeicherte Config wird beim App-Start angewendet
@@ -51,7 +51,7 @@ Voltage/
 ├── roblox-ipa.json                gepinnte Roblox-Basis: Version, URL, SHA-256
 ├── Tweak/
 │   ├── Makefile                   Theos (TWEAK_NAME = Voltage, arm64, iOS 15+)
-│   ├── Voltage.xm                 Logos-Hooks: CADisplayLink, CAMetalLayer, NSURLSession
+│   ├── Voltage.xm                 Logos-Hooks: CADisplayLink, CAMetalLayer
 │   ├── Tweak.h                    Versionsmakros, VLTFullVersionString()
 │   ├── Core/                      VLTLogger, VLTConfig, VLTBootstrap (Start, Attach, Auto-Exec)
 │   ├── Engine/                    VLTPerformanceEngine, VLTLuaHost (C), VLTLuaBridge, VLTScriptEngine, VLTScriptStore
@@ -227,7 +227,6 @@ Gespeichert in `Application Support/Voltage/config.json` (und `NSUserDefaults`),
 | `textureQuality` | `3` | 0–3 |
 | `networkOptimizationEnabled` | `false` | – |
 | `disableNagle`, `prioritizePackets` | `false` | – |
-| `networkIntervalMs` | `250` | 100–2000 |
 | `autoMemoryClean` | `true` | – |
 | `hudEnabled` | `true` | – |
 | `hudX`, `hudY` | `0.16`, `0.22` | 0.0–1.0 (normalisiert) |
