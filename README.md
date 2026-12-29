@@ -48,6 +48,7 @@ Voltage/
 ├── .github/workflows/build.yml    CI: quality → dylib → ipa (+ Release)
 ├── .github/workflows/icons.yml    AppIcon.appiconset neu generieren und committen
 ├── .github/workflows/retry-macos.yml  Build nach fehlendem macOS-Runner erneut starten
+├── roblox-ipa.json                gepinnte Roblox-Basis: Version, URL, SHA-256
 ├── Tweak/
 │   ├── Makefile                   Theos (TWEAK_NAME = Voltage, arm64, iOS 15+)
 │   ├── Voltage.xm                 Logos-Hooks: CADisplayLink, CAMetalLayer, NSURLSession
@@ -58,14 +59,14 @@ Voltage/
 │   └── Vendor/fishhook/           vendored fishhook (BSD-Lizenz) für socket/connect-Hooks
 ├── Resources/AppIcon.appiconset/  13 PNG-Größen (20–1024 px) + Contents.json
 ├── Scripts/                       build, fetch-ipa, inject, sign, package, prepare-lua, changelog, ci-meta, test-host
-│   └── tools/                     inspect_macho, package_ipa, verify_ipa, generate_icon
+│   └── tools/                     inspect_macho, package_ipa, verify_ipa, roblox_source, generate_icon
 ├── Tests/                         Tool-Unit-Tests, Pipeline-Tests mit Mach-O-Stubs, Lua-Host-Tests
 └── README.md
 ```
 
 ### Injection-Pipeline
 
-1. **`fetch-ipa.sh`** besorgt die Roblox-IPA (Input, Repository-Variable/Secret oder `IPA/roblox.ipa`), prüft Größe, optional SHA-256, genau ein `Payload/*.app` und `CFBundleIdentifier = com.roblox.robloxmobile`.
+1. **`fetch-ipa.sh`** besorgt die Roblox-IPA aus `roblox-ipa.json` (Version, URL, SHA-256) oder einer optionalen Workflow-Eingabe `roblox_ipa_url` und prüft Größe, SHA-256 (falls gesetzt), erwartete Roblox-Version, genau ein `Payload/*.app` und `CFBundleIdentifier = com.roblox.robloxmobile`.
 2. **`inject.sh`** entpackt, prüft über `inspect_macho.py`, dass das Binary arm64, unverschlüsselt (kein FairPlay-`cryptid`) und noch nicht gepatcht ist, extrahiert die Original-Entitlements mit `ldid -e`, kopiert `Voltage.dylib` nach `Frameworks/` und hängt `LC_LOAD_DYLIB` (`@executable_path/Frameworks/Voltage.dylib`) mit `insert_dylib --inplace --strip-codesig` an. `Info.plist` bleibt bytegleich.
 3. **`sign.sh`** signiert:
    - mit `VOLTAGE_P12`, `VOLTAGE_PROFILE` und optional `VOLTAGE_P12_PASSWORD`: **zsign** (signed-Modus, für AltStore/Sideloadly), oder
@@ -99,7 +100,7 @@ Der Lua-State ist eingeschränkt: `io`, `package`, `require`, `dofile`, `loadfil
 
 | Job | Runner | Inhalt |
 | --- | --- | --- |
-| `quality` | `ubuntu-latest` | `bash -n` für alle Skripte, `py_compile`, 15 Tool-Unit-Tests, Pipeline-Tests (`fetch → inject → sign → package` mit Mach-O-Stubs), Lua-5.1-Host-Tests |
+| `quality` | `ubuntu-latest` | `bash -n` für alle Skripte, `py_compile`, 17 Tool-Unit-Tests, Pipeline-Tests (`fetch → inject → sign → package` mit Mach-O-Stubs), Lua-5.1-Host-Tests |
 | `dylib` | `macos-15` | Toolchain installieren, `Scripts/build.sh` (Theos, arm64), Mach-O-Prüfung (Dylib, arm64, keine Jailbreak-Abhängigkeiten), Dylib-Artefakt |
 | `ipa` | `macos-15` | Dylib-Artefakt laden, Roblox-IPA besorgen, injizieren, Secrets dekodieren, signieren, Changelog, IPA-Artefakt, optional GitHub-Release |
 
@@ -109,7 +110,8 @@ Zusätzlich startet `.github/workflows/retry-macos.yml` (Trigger `workflow_run`)
 
 | Input | Typ | Bedeutung |
 | --- | --- | --- |
-| `roblox_ipa_url` | string | Direkte URL (http/https) zu einer unverschlüsselten arm64-Roblox-IPA. Leer = Repository-Variable/Secret `ROBLOX_IPA_URL`. |
+| `roblox_ipa_url` | string | Direkte URL (http/https) zu einer unverschlüsselten arm64-Roblox-IPA für einen Einzel-Build. Leer = gepinnte Quelle aus `roblox-ipa.json`. |
+| `roblox_ipa_sha256` | string | SHA-256 für eine abweichende `roblox_ipa_url`. Leer = SHA aus `roblox-ipa.json` (bei gleicher URL) bzw. keine Prüfung. |
 | `version` | string | Voltage-Version ohne führendes `v`. Leer = Tag `v…` oder `1.0.0`. |
 | `build_number` | string | Build-Nummer. Leer = `GITHUB_RUN_NUMBER`. |
 | `release` | boolean | Veröffentlicht ein GitHub-Release mit Tag `v<version>`. |
@@ -117,12 +119,12 @@ Zusätzlich startet `.github/workflows/retry-macos.yml` (Trigger `workflow_run`)
 
 Push auf `main` startet `quality` + `dylib` (IPA-Job wird übersprungen). Push eines Tags `v*` startet alle drei Jobs und veröffentlicht ein Release.
 
-### Secrets und Variablen
+### Roblox-Basis und Secrets
+
+Die verwendete Roblox-IPA ist im Repository gepinnt: `roblox-ipa.json` enthält Version, URL und SHA-256. Ein Build ohne `roblox_ipa_url` nutzt immer diesen Stand; Repository-Variablen oder Secrets für die Roblox-IPA werden nicht verwendet. Für ein Roblox-Update die neue Version, URL und SHA-256 in `roblox-ipa.json` eintragen und committen. `fetch-ipa.sh` prüft danach SHA-256 und Version der geladenen IPA gegen die Pin-Datei.
 
 | Name | Art | Pflicht | Inhalt |
 | --- | --- | --- | --- |
-| `ROBLOX_IPA_URL` | Variable oder Secret | ja (für IPA-Job) | Direkte URL zur unverschlüsselten arm64-Roblox-IPA |
-| `ROBLOX_IPA_SHA256` | Variable oder Secret | empfohlen | Erwarteter SHA-256 der IPA; bei Abweichung bricht `fetch-ipa.sh` ab |
 | `VOLTAGE_P12_BASE64` | Secret | für signierte IPA | Base64 der `.p12`-Signaturidentität (Apple Development/Distribution) |
 | `VOLTAGE_PROVISIONING_PROFILE_BASE64` | Secret | für signierte IPA | Base64 des `.mobileprovision`-Profils |
 | `VOLTAGE_P12_PASSWORD` | Secret | optional | Passwort der `.p12` (leer, wenn keins gesetzt ist) |
@@ -139,7 +141,7 @@ Ohne `VOLTAGE_P12_BASE64` und `VOLTAGE_PROVISIONING_PROFILE_BASE64` baut die CI 
 ### Versionierung, Changelog, Release
 
 - `Scripts/ci-meta.sh` leitet `version`, `build_number`, `tag`, `publish_release` und `source_date_epoch` aus Inputs, Tag und Commit ab.
-- `Scripts/changelog.sh` erzeugt die Release-Notes aus den konventionellen Commits seit dem vorherigen Tag.
+- `Scripts/changelog.sh` erzeugt die Release-Notes aus den konventionellen Commits seit dem vorherigen Tag. Die Notizen nennen die Roblox-Basis (Version, URL, SHA-256) aus `roblox-ipa.json` bzw. der tatsächlich verwendeten IPA und listen nur die IPA-Dateien, die im Build wirklich entstanden sind (`…-signed.ipa` nur mit Signatur-Secrets, sonst `…-adhoc.ipa`).
 - **Release per Tag:**
 
   ```bash
@@ -168,7 +170,7 @@ Die fertige IPA wird im Workflow-Artefakt `voltage-ipa-<version>-<build>` oder i
 
 ### AltStore / Sideloadly (signiert oder neu signiert)
 
-1. IPA aus dem Release herunterladen (Dateiname `Voltage-<version>-<build>-signed.ipa` oder `…-adhoc.ipa`).
+1. IPA aus dem Release herunterladen. Ohne Signatur-Secrets enthält das Release nur `Voltage-<version>-<build>-adhoc.ipa`; mit Signatur-Secrets zusätzlich `…-signed.ipa`.
 2. Mit AltStore (AltServer auf Mac/PC) oder Sideloadly auf das iPhone installieren; dort mit der eigenen Apple-ID signieren, falls die IPA ad-hoc signiert ist.
 3. Vertrauen der Entwickler-App unter *Einstellungen → Allgemein → VPN & Geräteverwaltung* bestätigen, falls iOS danach fragt.
 4. Roblox starten. Beim ersten Start erscheint der Floating Button (Blitz-Symbol) am rechten Rand.
