@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import os
 import plistlib
 import shutil
@@ -19,6 +20,7 @@ sys.path.insert(0, str(ROOT / "Scripts" / "tools"))
 
 import inspect_macho  # noqa: E402
 import package_ipa  # noqa: E402
+import roblox_source  # noqa: E402
 import verify_ipa  # noqa: E402
 
 ARM64 = 0x0100000C
@@ -222,6 +224,27 @@ class VerifyIpaTests(unittest.TestCase):
                         make_macho(dylibs=["@executable_path/Frameworks/Voltage.dylib"]))
         with self.assertRaises(ValueError):
             verify_ipa.verify(ipa)
+
+
+class RobloxSourceTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="voltage-roblox-"))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_repository_lock_has_required_fields(self):
+        lock = roblox_source.load_lock()
+        self.assertRegex(lock["version"], r"^[0-9A-Za-z._+-]+$")
+        self.assertTrue(lock["url"].startswith("https://"))
+        self.assertRegex(lock["sha256"], r"^[0-9a-f]{64}$")
+        self.assertEqual(lock.get("bundle_id"), "com.roblox.robloxmobile")
+
+    def test_invalid_lock_is_rejected(self):
+        path = self.tmp / "roblox-ipa.json"
+        path.write_text(json.dumps({"version": "1.0", "url": "https://example.com/a.ipa", "sha256": "xyz"}))
+        with self.assertRaises(ValueError):
+            roblox_source.load_lock(path)
 
 
 if __name__ == "__main__":
