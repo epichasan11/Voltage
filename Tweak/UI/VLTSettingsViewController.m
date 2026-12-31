@@ -181,7 +181,7 @@ static NSString *const kVLTRepositoryURL = @"https://github.com/epichasan11/Volt
 	[card.stack addArrangedSubview:name];
 	self.versionLabel = VLTMakingLabel(VLTFullVersionString(), [VLTTheme monoFontOfSize:12.5 weight:UIFontWeightSemibold], VLTTheme.accentColor);
 	[card.stack addArrangedSubview:self.versionLabel];
-	[card.stack addArrangedSubview:VLTMakingLabel(@"Performance-Client für Roblox · arm64 · iOS 15+ · Lua 5.1 · UIKit",
+	[card.stack addArrangedSubview:VLTMakingLabel(@"Performance-Client für Roblox · arm64 · iOS 15+ · Studio-Bridge · UIKit",
 												   [VLTTheme roundedFontOfSize:11.5 weight:UIFontWeightRegular], VLTTheme.secondaryTextColor)];
 	self.repoButton = [[VLTPillButton alloc] initWithTitle:@"Quellcode auf GitHub" symbol:@"link" style:VLTPillStyleSecondary];
 	[self.repoButton addTarget:self action:@selector(repoTapped) forControlEvents:UIControlEventTouchUpInside];

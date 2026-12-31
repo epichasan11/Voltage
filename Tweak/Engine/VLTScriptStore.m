@@ -12,6 +12,12 @@ static const NSUInteger kMaxHistory = 100;
 static const NSUInteger kMaxConsoleEntries = 300;
 static const NSUInteger kMaxScriptBytes = 1024 * 1024;
 
+static NSString *VLTSanitizedContext(id value) {
+	NSString *lower = [value isKindOfClass:NSString.class] ? [(NSString *)value lowercaseString] : @"";
+	if ([lower isEqualToString:@"plugin"] || [lower isEqualToString:@"server"] || [lower isEqualToString:@"client"]) return lower;
+	return @"client";
+}
+
 static NSString *VLTTrimmed(NSString *value, NSUInteger maxLength) {
 	NSString *trimmed = [(value ?: @"") stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 	if (trimmed.length > maxLength) trimmed = [trimmed substringToIndex:maxLength];
@@ -67,7 +73,6 @@ static NSArray<NSString *> *VLTSanitizedTags(NSArray<NSString *> *tags) {
 		_importQueue = dispatch_queue_create("com.voltage.scripts.import", DISPATCH_QUEUE_SERIAL);
 		[self loadScripts];
 		[self loadHistory];
-		[self seedExamplesIfNeeded];
 		VLTConsoleEntry *welcome = [self entryWithMessage:[NSString stringWithFormat:@"Voltage %@ ist bereit.", VLTFullVersionString()]
 													level:VLTConsoleLevelInfo
 											   scriptName:@"Voltage"
@@ -99,6 +104,7 @@ static NSArray<NSString *> *VLTSanitizedTags(NSArray<NSString *> *tags) {
 		@"name": script.name,
 		@"source": script.source,
 		@"tags": script.tags,
+		@"context": script.context ?: @"client",
 		@"favorite": @(script.favorite),
 		@"createdAt": @(script.createdAt),
 		@"updatedAt": @(script.updatedAt),
@@ -118,6 +124,7 @@ static NSArray<NSString *> *VLTSanitizedTags(NSArray<NSString *> *tags) {
 	script.source = [source isKindOfClass:NSString.class] ? source : @"";
 	NSArray *tags = dictionary[@"tags"];
 	script.tags = [tags isKindOfClass:NSArray.class] ? VLTSanitizedTags(tags) : @[];
+	script.context = VLTSanitizedContext(dictionary[@"context"]);
 	script.favorite = [dictionary[@"favorite"] isKindOfClass:NSNumber.class] ? [dictionary[@"favorite"] boolValue] : NO;
 	script.createdAt = [dictionary[@"createdAt"] isKindOfClass:NSNumber.class] ? [dictionary[@"createdAt"] doubleValue] : [[NSDate date] timeIntervalSince1970];
 	script.updatedAt = [dictionary[@"updatedAt"] isKindOfClass:NSNumber.class] ? [dictionary[@"updatedAt"] doubleValue] : script.createdAt;
@@ -133,6 +140,7 @@ static NSArray<NSString *> *VLTSanitizedTags(NSArray<NSString *> *tags) {
 		@"date": @(run.date),
 		@"success": @(run.success),
 		@"message": run.message ?: @"",
+		@"context": run.context ?: @"",
 		@"durationMs": @(run.durationMs),
 	};
 }
@@ -146,6 +154,7 @@ static NSArray<NSString *> *VLTSanitizedTags(NSArray<NSString *> *tags) {
 	run.date = [dictionary[@"date"] isKindOfClass:NSNumber.class] ? [dictionary[@"date"] doubleValue] : 0.0;
 	run.success = [dictionary[@"success"] isKindOfClass:NSNumber.class] ? [dictionary[@"success"] boolValue] : NO;
 	run.message = [dictionary[@"message"] isKindOfClass:NSString.class] ? dictionary[@"message"] : @"";
+	run.context = [dictionary[@"context"] isKindOfClass:NSString.class] ? dictionary[@"context"] : @"";
 	run.durationMs = [dictionary[@"durationMs"] isKindOfClass:NSNumber.class] ? [dictionary[@"durationMs"] doubleValue] : 0.0;
 	return run;
 }
@@ -200,53 +209,6 @@ static NSArray<NSString *> *VLTSanitizedTags(NSArray<NSString *> *tags) {
 	if (json) [[NSUserDefaults standardUserDefaults] setObject:json forKey:kHistoryDefaultsKey];
 }
 
-- (void)seedExamplesIfNeeded {
-	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-	if ([defaults boolForKey:kSeededDefaultsKey]) return;
-	[defaults setBool:YES forKey:kSeededDefaultsKey];
-	if (_scripts.count > 0 || [[NSFileManager defaultManager] fileExistsAtPath:[self scriptsPath]]) return;
-
-	NSString *hostDemo =
-		@"-- Voltage Host-API Demo\n"
-		@"-- Instance-Objekte leben in der Host-API, nicht in der echten Roblox-Welt.\n"
-		@"print(\"Voltage \" .. Voltage.version)\n"
-		@"\n"
-		@"local folder = Instance.new(\"Folder\")\n"
-		@"folder.Name = \"VoltageDemo\"\n"
-		@"folder.Parent = workspace\n"
-		@"\n"
-		@"local part = Instance.new(\"Part\")\n"
-		@"part.Name = \"DemoPart\"\n"
-		@"part.Transparency = 0.25\n"
-		@"part.Parent = folder\n"
-		@"\n"
-		@"print(\"Erstellt:\", part:GetFullName())\n"
-		@"print(\"Ist BasePart?\", part:IsA(\"BasePart\"))\n"
-		@"\n"
-		@"local m = Voltage.getMetrics()\n"
-		@"print(string.format(\"FPS: %.0f | Frame: %.1f ms | RAM: %.0f MB\", m.fps, m.frameTime, m.ramMB))\n";
-	NSString *monitor =
-		@"-- Liest drei Messwerte im Abstand von 0,5 Sekunden.\n"
-		@"for i = 1, 3 do\n"
-		@"    local m = Voltage.getMetrics()\n"
-		@"    print(string.format(\"[%d] FPS %.0f | Ping %.0f ms | CPU %.0f%%\", i, m.fps, m.pingMs, m.cpuPercent))\n"
-		@"    task.wait(0.5)\n"
-		@"end\n"
-		@"print(\"Fertig.\")\n";
-	NSString *httpDemo =
-		@"-- Einfacher HTTP-GET über die Host-API (max. 4 MB, nur http/https).\n"
-		@"local body, err = HttpGet(\"https://example.com/\")\n"
-		@"if body then\n"
-		@"    print(\"Antwort erhalten:\", #body, \"Bytes\")\n"
-		@"else\n"
-		@"    warn(\"HTTP-Fehler:\", err)\n"
-		@"end\n";
-
-	[self createScriptWithName:@"Host-API Demo" source:hostDemo tags:@[@"Beispiel", @"Host-API"]];
-	[self createScriptWithName:@"FPS & Ping Monitor" source:monitor tags:@[@"Beispiel", @"Monitoring"]];
-	[self createScriptWithName:@"HttpGet Demo" source:httpDemo tags:@[@"Beispiel", @"HTTP"]];
-}
-
 #pragma mark - Library API
 
 - (NSArray<VLTScript *> *)scripts {
@@ -276,6 +238,7 @@ static NSArray<NSString *> *VLTSanitizedTags(NSArray<NSString *> *tags) {
 	script.name = cleanName.length > 0 ? cleanName : @"Unbenannt";
 	script.source = source ?: @"";
 	script.tags = VLTSanitizedTags(tags);
+	script.context = @"client";
 	script.favorite = NO;
 	NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
 	script.createdAt = now;
@@ -283,6 +246,22 @@ static NSArray<NSString *> *VLTSanitizedTags(NSArray<NSString *> *tags) {
 	script.lastRunAt = 0.0;
 	[_scripts insertObject:script atIndex:0];
 	[self saveScripts];
+	[self notifyScriptsChanged];
+	return script;
+}
+
+- (VLTScript *)createScriptWithName:(NSString *)name source:(NSString *)source context:(NSString *)context {
+	VLTScript *script = [self createScriptWithName:name source:source tags:@[]];
+	script.context = VLTSanitizedContext(context);
+	[self saveScripts];
+	return script;
+}
+
+- (VLTScript *)addAutoexecScriptWithName:(NSString *)name source:(NSString *)source context:(NSString *)context {
+	VLTScript *script = [self createScriptWithName:name source:source context:context];
+	VLTConfig *config = VLTConfig.sharedConfig;
+	[config setAutoExecID:script.identifier enabled:YES];
+	[config save];
 	[self notifyScriptsChanged];
 	return script;
 }
@@ -372,6 +351,15 @@ static NSArray<NSString *> *VLTSanitizedTags(NSArray<NSString *> *tags) {
 					 success:(BOOL)success
 					 message:(NSString *)message
 				  durationMs:(double)durationMs {
+	[self recordRunForScriptID:scriptID name:name context:@"" success:success message:message durationMs:durationMs];
+}
+
+- (void)recordRunForScriptID:(NSString *)scriptID
+						name:(NSString *)name
+					 context:(NSString *)context
+					 success:(BOOL)success
+					 message:(NSString *)message
+				  durationMs:(double)durationMs {
 	VLTRunRecord *run = [[VLTRunRecord alloc] init];
 	run.identifier = [[NSUUID UUID] UUIDString];
 	run.scriptID = scriptID ?: @"";
@@ -379,6 +367,7 @@ static NSArray<NSString *> *VLTSanitizedTags(NSArray<NSString *> *tags) {
 	run.date = [[NSDate date] timeIntervalSince1970];
 	run.success = success;
 	run.message = message ?: @"";
+	run.context = context ?: @"";
 	run.durationMs = durationMs;
 	[_history insertObject:run atIndex:0];
 	if (_history.count > kMaxHistory) {
