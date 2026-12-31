@@ -1,6 +1,7 @@
 #import "VLTPanelViewController.h"
 #import "VLTPerformanceViewController.h"
 #import "VLTScriptsViewController.h"
+#import "VLTBrowserViewController.h"
 #import "VLTSettingsViewController.h"
 #import "VLTTheme.h"
 #import "VLTComponents.h"
@@ -25,6 +26,7 @@
 
 @property (nonatomic, strong) VLTPerformanceViewController *performanceVC;
 @property (nonatomic, strong) VLTScriptsViewController *scriptsVC;
+@property (nonatomic, strong) VLTBrowserViewController *browserVC;
 @property (nonatomic, strong) VLTSettingsViewController *settingsVC;
 @property (nonatomic, copy) NSArray<UIViewController *> *tabs;
 @property (nonatomic, assign) NSInteger selectedIndex;
@@ -39,8 +41,9 @@
 	if (self) {
 		_performanceVC = [[VLTPerformanceViewController alloc] initWithNibName:nil bundle:nil];
 		_scriptsVC = [[VLTScriptsViewController alloc] initWithNibName:nil bundle:nil];
+		_browserVC = [[VLTBrowserViewController alloc] initWithNibName:nil bundle:nil];
 		_settingsVC = [[VLTSettingsViewController alloc] initWithNibName:nil bundle:nil];
-		_tabs = @[_performanceVC, _scriptsVC, _settingsVC];
+		_tabs = @[_performanceVC, _scriptsVC, _browserVC, _settingsVC];
 		_selectedIndex = 0;
 	}
 	return self;
@@ -176,8 +179,8 @@
 	hairline.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.09];
 	[_tabBar addSubview:hairline];
 
-	NSArray<NSString *> *titles = @[@"Performance", @"Scripts", @"Einstellungen"];
-	NSArray<NSString *> *symbols = @[@"speedometer", @"terminal", @"gearshape"];
+	NSArray<NSString *> *titles = @[@"Performance", @"Scripts", @"Browser", @"Einstellungen"];
+	NSArray<NSString *> *symbols = @[@"speedometer", @"terminal", @"globe", @"gearshape"];
 	NSMutableArray<UIButton *> *buttons = [NSMutableArray array];
 	for (NSUInteger index = 0; index < titles.count; index++) {
 		UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -189,14 +192,14 @@
 			withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:19.0 weight:UIImageSymbolWeightMedium]];
 		configuration.imagePlacement = NSDirectionalRectEdgeTop;
 		configuration.imagePadding = 3.0;
-		configuration.contentInsets = NSDirectionalEdgeInsetsMake(3.0, 4.0, 3.0, 4.0);
+		configuration.contentInsets = NSDirectionalEdgeInsetsMake(3.0, 2.0, 3.0, 2.0);
 		configuration.titleLineBreakMode = NSLineBreakByTruncatingTail;
 		button.configuration = configuration;
 		button.configurationUpdateHandler = ^(UIButton *updatedButton) {
 			UIButtonConfiguration *updated = updatedButton.configuration;
 			UIColor *accent = VLTTheme.accentColor;
 			updated.baseForegroundColor = updatedButton.selected ? accent : [UIColor colorWithWhite:0.62 alpha:1.0];
-			UIFont *font = [VLTTheme roundedFontOfSize:10.5 weight:(updatedButton.selected ? UIFontWeightSemibold : UIFontWeightMedium)];
+			UIFont *font = [VLTTheme roundedFontOfSize:10.0 weight:(updatedButton.selected ? UIFontWeightSemibold : UIFontWeightMedium)];
 			updated.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey, id> *(NSDictionary<NSAttributedStringKey, id> *incoming) {
 				NSMutableDictionary<NSAttributedStringKey, id> *out = [incoming mutableCopy];
 				out[NSFontAttributeName] = font;
@@ -315,6 +318,7 @@
 
 - (void)selectTab:(NSInteger)index animated:(BOOL)animated {
 	if (index < 0 || index >= (NSInteger)self.tabs.count) return;
+	[self dismissKeyboard];
 	NSInteger previous = self.selectedIndex;
 	self.selectedIndex = index;
 	if (animated && previous != index) {
@@ -345,6 +349,8 @@
 		[(VLTPerformanceViewController *)visible refreshFromConfig];
 	} else if ([visible isKindOfClass:VLTScriptsViewController.class]) {
 		[(VLTScriptsViewController *)visible refreshFromConfig];
+	} else if ([visible isKindOfClass:VLTBrowserViewController.class]) {
+		[(VLTBrowserViewController *)visible prepareForDisplay];
 	} else if ([visible isKindOfClass:VLTSettingsViewController.class]) {
 		[(VLTSettingsViewController *)visible refreshFromConfig];
 	}
@@ -380,6 +386,8 @@
 			[(VLTPerformanceViewController *)controller applyTheme];
 		} else if ([controller isKindOfClass:VLTScriptsViewController.class]) {
 			[(VLTScriptsViewController *)controller applyTheme];
+		} else if ([controller isKindOfClass:VLTBrowserViewController.class]) {
+			[(VLTBrowserViewController *)controller applyTheme];
 		} else if ([controller isKindOfClass:VLTSettingsViewController.class]) {
 			[(VLTSettingsViewController *)controller applyTheme];
 		}
