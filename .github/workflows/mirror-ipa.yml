@@ -1,0 +1,65 @@
+name: Mirror base IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_url:
+        description: "Direct URL of the unencrypted arm64 Roblox IPA"
+        required: true
+        type: string
+      sha256:
+        description: "Expected SHA-256"
+        required: true
+        type: string
+      version:
+        description: "Roblox version (for the file and tag name)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download and verify
+        env:
+          SOURCE_URL: ${{ inputs.source_url }}
+          EXPECTED_SHA256: ${{ inputs.sha256 }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          FILE="com.roblox.robloxmobile-${VERSION}.ipa"
+          curl -fL --retry 3 --retry-delay 5 --connect-timeout 30 --max-time 1200 \
+            -A "Voltage-CI/1.0" --silent --show-error -o "$FILE" "$SOURCE_URL"
+          ACTUAL="$(sha256sum "$FILE" | cut -d' ' -f1)"
+          if [[ "$ACTUAL" != "$EXPECTED_SHA256" ]]; then
+            echo "::error::SHA-256 mismatch: got $ACTUAL, expected $EXPECTED_SHA256"
+            exit 1
+          fi
+          ls -l "$FILE"
+          echo "IPA_FILE=$FILE" >> "$GITHUB_ENV"
+      - name: Publish mirror release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          SOURCE_URL: ${{ inputs.source_url }}
+          EXPECTED_SHA256: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          TAG="roblox-base-${VERSION}"
+          NOTES="Unmodified decrypted Roblox ${VERSION} base IPA for Voltage builds. Source: ${SOURCE_URL} SHA-256: ${EXPECTED_SHA256}"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$IPA_FILE" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$IPA_FILE" --repo "$GITHUB_REPOSITORY" \
+              --title "Roblox ${VERSION} base IPA" --notes "$NOTES" --latest=false
+          fi
+      - name: Show release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release view "roblox-base-${VERSION}" --repo "$GITHUB_REPOSITORY" --json url,assets --jq '{url: .url, assets: [.assets[] | {name, size, url: .url}]}'
