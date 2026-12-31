@@ -1,0 +1,173 @@
+name: Release IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version
+        required: true
+        default: 1.0.6
+      build_number:
+        description: Build number
+        required: true
+        default: "21"
+      commit:
+        description: Commit to build
+        required: true
+        default: 73f30ab18f3187f42def75a77b5d6741477f4e33
+      release:
+        description: Publish GitHub release
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    name: Dylib and IPA (macOS arm64)
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
+
+      - name: Resolve version and build number
+        id: meta
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+          BUILD_NUMBER_INPUT: ${{ inputs.build_number }}
+          RELEASE_INPUT: ${{ inputs.release }}
+        run: bash Scripts/ci-meta.sh
+
+      - name: Cache Theos toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            .ci
+            vendor-cache
+          key: ${{ runner.os }}-${{ runner.arch }}-voltage-tools-${{ hashFiles('Scripts/install-tools-macos.sh') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-voltage-tools-
+
+      - name: Install pinned macOS toolchain
+        run: bash Scripts/install-tools-macos.sh
+
+      - name: Build Voltage.dylib
+        env:
+          VOLTAGE_VERSION: ${{ steps.meta.outputs.version }}
+          VOLTAGE_BUILD: ${{ steps.meta.outputs.build_number }}
+          SOURCE_DATE_EPOCH: ${{ steps.meta.outputs.source_date_epoch }}
+        run: bash Scripts/build.sh
+
+      - name: Verify dylib artifact
+        run: |
+          set -euo pipefail
+          test -f build/Voltage.dylib
+          chmod 755 build/Voltage.dylib
+          python3 Scripts/tools/inspect_macho.py build/Voltage.dylib \
+            --expect-filetype dylib --require-arm64 \
+            --forbid-dylib-substring substrate \
+            --forbid-dylib-substring ellekit \
+            --forbid-dylib-substring libhooker \
+            --forbid-dylib-substring /orion
+          cat build/build-info.txt
+
+      - name: Resolve pinned Roblox IPA
+        run: |
+          set -euo pipefail
+          LOCK_VERSION="$(python3 Scripts/tools/roblox_source.py --field version)"
+          LOCK_URL="$(python3 Scripts/tools/roblox_source.py --field url)"
+          LOCK_SHA="$(python3 Scripts/tools/roblox_source.py --field sha256)"
+          {
+            echo "ROBLOX_IPA_URL<<__VLT_IPA_URL_EOF__"
+            echo "$LOCK_URL"
+            echo "__VLT_IPA_URL_EOF__"
+          } >> "$GITHUB_ENV"
+          echo "ROBLOX_IPA_SHA256=$LOCK_SHA" >> "$GITHUB_ENV"
+          echo "ROBLOX_IPA_EXPECTED_VERSION=$LOCK_VERSION" >> "$GITHUB_ENV"
+          echo "Roblox-IPA: gepinnte Quelle ${LOCK_VERSION} aus roblox-ipa.json"
+
+      - name: Fetch and validate Roblox IPA
+        run: bash Scripts/fetch-ipa.sh build/roblox.ipa
+
+      - name: Append Roblox base to build info
+        run: |
+          set -euo pipefail
+          test -f build/build-info.txt
+          test -f build/roblox-source.env
+          # shellcheck disable=SC1091
+          . build/roblox-source.env
+          {
+            echo "roblox_version=${ROBLOX_BASE_VERSION}"
+            echo "roblox_ipa_sha256=${ROBLOX_BASE_SHA256}"
+          } >> build/build-info.txt
+          cat build/build-info.txt
+
+      - name: Inject Voltage.dylib
+        run: bash Scripts/inject.sh build/roblox.ipa build/Voltage.dylib .ci/work
+
+      - name: Sign and package IPA
+        env:
+          VOLTAGE_P12_PASSWORD: ${{ secrets.VOLTAGE_P12_PASSWORD }}
+        run: bash Scripts/sign.sh .ci/work dist "${{ steps.meta.outputs.version }}" "${{ steps.meta.outputs.build_number }}"
+
+      - name: Generate release notes
+        run: |
+          set -euo pipefail
+          bash Scripts/changelog.sh "${{ steps.meta.outputs.tag }}" "${{ steps.meta.outputs.version }}" "${{ steps.meta.outputs.build_number }}" > dist/release-notes.md
+          {
+            echo
+            echo "### Build-Informationen"
+            echo
+            echo '```'
+            cat build/build-info.txt
+            echo '```'
+          } >> dist/release-notes.md
+          cat dist/release-notes.md
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: voltage-ipa-${{ steps.meta.outputs.version }}-${{ steps.meta.outputs.build_number }}
+          path: |
+            dist/Voltage-*.ipa
+            dist/*.sha256
+            dist/release-notes.md
+            build/build-info.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: ${{ steps.meta.outputs.publish_release == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.meta.outputs.tag }}"
+          TITLE="Voltage ${{ steps.meta.outputs.version }} (Build ${{ steps.meta.outputs.build_number }})"
+          FILES=()
+          while IFS= read -r file; do
+            FILES+=("$file")
+          done < <(find dist -maxdepth 1 -type f \( -name 'Voltage-*.ipa' -o -name '*.sha256' \) -print | sort)
+          FILES+=(dist/release-notes.md build/build-info.txt)
+          if [[ ${#FILES[@]} -lt 3 ]]; then
+            echo "::error::Release-Dateien fehlen."
+            exit 1
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${FILES[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            TARGET_ARGS=()
+            if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1; then
+              TARGET_ARGS=(--target "$(git rev-parse HEAD)")
+            fi
+            gh release create "$TAG" "${FILES[@]}" --repo "$GITHUB_REPOSITORY" "${TARGET_ARGS[@]}" --title "$TITLE" --notes-file dist/release-notes.md
+          fi
+
+      - name: Clean up Roblox input and work dir
+        if: ${{ always() }}
+        run: rm -rf .ci/work build/roblox.ipa build/roblox.ipa.part build/roblox-source.env
