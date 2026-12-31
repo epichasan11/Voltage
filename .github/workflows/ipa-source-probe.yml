@@ -1,0 +1,88 @@
+name: IPA source probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Plain curl check
+        run: |
+          curl -sS -D - -o /dev/null --max-time 30 -A "Voltage-CI/1.0" "https://decrypt.stream/api/v1/download/com.roblox.robloxmobile?region=us" || true
+      - name: Install Playwright
+        run: |
+          mkdir -p /tmp/pwprobe
+          cd /tmp/pwprobe
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Probe script
+        run: |
+          cd /tmp/pwprobe
+          cat > probe.mjs <<'JS'
+          import { chromium } from 'playwright';
+          const PAGE_URL = 'https://decrypt.stream/app/com.roblox.robloxmobile?region=us&platform=ios';
+          const DL_URL = 'https://decrypt.stream/api/v1/download/com.roblox.robloxmobile?region=us';
+
+          async function attempt(label, options) {
+            const started = Date.now();
+            let browser;
+            try {
+              browser = await chromium.launch(options);
+              const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 900 } });
+              const page = await context.newPage();
+              await page.goto(PAGE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+              let cleared = false;
+              try {
+                await page.waitForSelector(`a[href="${DL_URL}"]`, { timeout: 45000 });
+                cleared = true;
+              } catch {}
+              const result = { label, cleared, ms: Date.now() - started, title: await page.title() };
+              if (cleared) {
+                result.check = await page.evaluate(async (dl) => {
+                  const r = await fetch(dl, { headers: { Range: 'bytes=0-1023' } });
+                  const b = await r.arrayBuffer();
+                  return { status: r.status, bytes: b.byteLength, sha256: r.headers.get('x-artifact-sha256'), range: r.headers.get('content-range') };
+                }, DL_URL);
+              } else {
+                result.ua = await page.evaluate(() => navigator.userAgent);
+                result.turnstile = await page.locator('iframe[src*="challenges.cloudflare.com"]').count();
+                result.text = (await page.locator('body').innerText()).slice(0, 200).replace(/\s+/g, ' ');
+              }
+              console.log(JSON.stringify(result));
+            } catch (e) {
+              console.log(JSON.stringify({ label, error: String(e).slice(0, 400) }));
+            } finally {
+              if (browser) await browser.close().catch(() => {});
+            }
+          }
+
+          const mode = process.argv[2] || 'shell';
+          if (mode === 'headed') await attempt('headed', { headless: false });
+          else if (mode === 'chromium') await attempt('chromium-new-headless', { headless: true, channel: 'chromium' });
+          else await attempt('headless-shell', { headless: true });
+          JS
+      - name: Headless shell
+        continue-on-error: true
+        run: |
+          cd /tmp/pwprobe
+          node probe.mjs shell
+      - name: Full Chromium new headless
+        continue-on-error: true
+        run: |
+          cd /tmp/pwprobe
+          node probe.mjs chromium
+      - name: Headed under Xvfb
+        continue-on-error: true
+        run: |
+          cd /tmp/pwprobe
+          xvfb-run -a node probe.mjs headed
