@@ -1,8 +1,7 @@
 #import "VLTOverlayController.h"
 #import "VLTPanelViewController.h"
 #import "VLTHUDView.h"
-#import "VLTScriptStore.h"
-#import "VLTScriptEngine.h"
+#import "VLTBridgeClient.h"
 #import "VLTPerformanceEngine.h"
 #import "VLTConfig.h"
 #import "VLTTheme.h"
@@ -504,29 +503,21 @@
 }
 
 - (void)runLastScript {
-	VLTScript *script = [[VLTScriptStore shared] lastExecutedScript];
-	if (!script) {
-		VLTHapticNotification(UINotificationFeedbackTypeWarning);
-		[VLTToast showMessage:@"Noch kein Script ausgeführt. Öffne das Panel und injiziere ein Script."
-						 style:VLTToastStyleInfo inView:self.view duration:2.4];
-		return;
-	}
+	VLTBridgeClient *bridge = VLTBridgeClient.shared;
 	VLTHapticImpact(UIImpactFeedbackStyleMedium);
 	__weak typeof(self) weakSelf = self;
-	[[VLTScriptEngine shared] runScript:script completion:^(BOOL success, NSString *message, NSInteger line, double durationMs) {
+	[bridge rerunLastJobWithCompletion:^(NSString *jobID, NSError *error) {
 		__strong typeof(weakSelf) strongSelf = weakSelf;
 		if (!strongSelf) return;
-		if (success) {
-			VLTHapticNotification(UINotificationFeedbackTypeSuccess);
-			[VLTToast showMessage:[NSString stringWithFormat:@"%@ erneut ausgeführt (%.1f ms)", script.name, durationMs]
-							 style:VLTToastStyleSuccess inView:strongSelf.view];
-		} else {
-			VLTHapticNotification(UINotificationFeedbackTypeError);
-			NSString *text = line > 0
-				? [NSString stringWithFormat:@"Fehler in Zeile %ld: %@", (long)line, message]
-				: [NSString stringWithFormat:@"Fehler: %@", message];
-			[VLTToast showMessage:text style:VLTToastStyleError inView:strongSelf.view duration:3.8];
+		if (error || jobID.length == 0) {
+			VLTHapticNotification(UINotificationFeedbackTypeWarning);
+			[VLTToast showMessage:error.localizedDescription ?: @"Bridge nicht erreichbar."
+							 style:VLTToastStyleInfo inView:strongSelf.view duration:3.0];
+			return;
 		}
+		VLTHapticNotification(UINotificationFeedbackTypeSuccess);
+		[VLTToast showMessage:[NSString stringWithFormat:@"%@ an die Bridge gesendet", bridge.lastJobName ?: @"Snippet"]
+							 style:VLTToastStyleSuccess inView:strongSelf.view];
 	}];
 }
 
@@ -657,15 +648,15 @@
 		if (strongSelf.panelVisible) [strongSelf closePanelAnimated:YES];
 		else [strongSelf openPanelAnimated:YES];
 	}]];
-	VLTScript *last = [[VLTScriptStore shared] lastExecutedScript];
-	NSString *rerunTitle = last ? [NSString stringWithFormat:@"Letztes Script: %@", last.name] : @"Letztes Script ausführen";
+	NSString *lastName = VLTBridgeClient.shared.lastJobName;
+	NSString *rerunTitle = lastName ? [NSString stringWithFormat:@"Letztes Script: %@", lastName] : @"Letztes Script ausführen";
 	UIAlertAction *rerun = [UIAlertAction actionWithTitle:rerunTitle style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
 		__strong typeof(weakSelf) strongSelf = weakSelf;
 		if (!strongSelf) return;
 		[strongSelf runLastScript];
 		[strongSelf updateIdleButtonAlpha];
 	}];
-	rerun.enabled = (last != nil);
+	rerun.enabled = (lastName != nil);
 	[sheet addAction:rerun];
 	BOOL hudEnabled = config.hudEnabled;
 	[sheet addAction:[UIAlertAction actionWithTitle:(hudEnabled ? @"HUD ausblenden" : @"HUD einblenden")
