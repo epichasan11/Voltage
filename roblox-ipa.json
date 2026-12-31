@@ -1,7 +1,7 @@
 {
   "version": "2.751.1608",
   "bundle_id": "com.roblox.robloxmobile",
-  "url": "https://decrypt.stream/api/v1/download/com.roblox.robloxmobile?region=us",
+  "url": "https://github.com/epichasan11/Voltage/releases/download/roblox-base-2.751.1608/com.roblox.robloxmobile-2.751.1608.ipa",
   "sha256": "5b03cde2e347a25258f6e373e5c4c03c3ec987feaa41eece3da60eced11caa1c",
-  "source": "https://decrypt.stream/app/com.roblox.robloxmobile?region=us&platform=ios"
+  "source": "https://github.com/epichasan11/Voltage/releases/tag/roblox-base-2.751.1608"
 }
