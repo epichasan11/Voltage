@@ -94,7 +94,7 @@ Die Lua-Runtime ist Lua 5.1.5 und wird statisch als `Lua.framework` in die Dylib
 | `wait(sek)`, `task.wait(sek)` | Warten über `lua_yield`/`lua_resume` (das Script läuft auf einer eigenen seriellen Queue) |
 | `tick()`, `time()`, `elapsedTime()` | Zeitfunktionen (`elapsedTime` ist ein Alias auf `time`) |
 | `hookfunction(alt, neu)` | ersetzt eine Lua-Funktion und liefert die alte zurück |
-| `typeof(x)` | Lua-Typ bzw. `\"Instance\"` für Host-Objekte |
+| `typeof(x)` | Lua-Typ bzw. `"Instance"` für Host-Objekte |
 | `Voltage.version`, `Voltage.getMetrics()`, `Voltage.cleanMemory()` | Version, aktuelle Metriken (FPS, Frame-Time, RAM, Ping, CPU) und manueller Memory-Cleaner |
 
 Der Lua-State ist eingeschränkt: `io`, `package`, `require`, `dofile`, `loadfile` sowie `os.execute`, `os.remove`, `os.rename`, `os.tmpname`, `os.exit` und `os.setlocale` sind entfernt. Netzwerkzugriff läuft ausschließlich über `HttpGet`. `loadstring` bleibt aus der Lua-5.1-Basisbibliothek erhalten.
