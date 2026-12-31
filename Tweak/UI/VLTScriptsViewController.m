@@ -618,7 +618,7 @@ static void VLTAppendBadge(NSMutableAttributedString *result, NSString *badge, U
 		[bridge start];
 		[strongSelf updateBridgeButton];
 		VLTHapticNotification(UINotificationFeedbackTypeSuccess);
-	}];
+	}]];
 	[self presentViewController:alert animated:YES completion:nil];
 }
 
