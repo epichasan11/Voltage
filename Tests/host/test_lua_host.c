@@ -45,6 +45,9 @@ static VLTLuaHttpResult host_http_get(void *context, const char *url) {
 		result.body = (char *)malloc(4);
 		memcpy(result.body, "a\0b", 3);
 		result.length = 3;
+	} else if (strcmp(url, "https://example.test/script") == 0) {
+		result.body = dup_string("return 40 + 2");
+		result.length = result.body ? strlen(result.body) : 0;
 	} else {
 		result.error = dup_string("boom: upstream failed");
 	}
@@ -279,9 +282,18 @@ int main(void) {
 		"local missing, err = HttpGet('https://example.test/fail')\n"
 		"assert(missing == nil and err:match('boom'))\n"
 		"local ok = pcall(function() HttpGet() end)\n"
-		"assert(not ok)\n",
+		"assert(not ok)\n"
+		"-- executor-style aliases and the loadstring(game:HttpGet(...))() loader pattern\n"
+		"local chunk = loadstring(game:HttpGet('https://example.test/script'))\n"
+		"assert(type(chunk) == 'function' and chunk() == 42)\n"
+		"assert(game:HttpGetAsync('https://example.test/ok') == 'pong')\n"
+		"assert(game.HttpGet('https://example.test/ok') == 'pong')\n"
+		"local mfail, merr = game:HttpGet('https://example.test/fail')\n"
+		"assert(mfail == nil and merr:match('boom'))\n"
+		"assert(not pcall(function() game:HttpGet() end))\n"
+		"assert(not pcall(function() game:HttpGetAsync() end))\n",
 		1, NULL);
-	check(g_http_calls == 3, "HttpGet callback invoked for each request");
+	check(g_http_calls == 7, "HttpGet callback invoked for each request");
 
 	run_chunk(L, "wait",
 		"local elapsed = wait(0.03)\n"
