@@ -37,6 +37,12 @@ signiert und als fertige `.ipa` verpackt.
 - Ausführungs-Historie und Log-Konsole
 - Persistenz über `NSUserDefaults` und JSON-Dateien unter `Application Support/Voltage`
 
+### Browser-Tab
+- Eingebauter Browser (`WKWebView`) im Panel, startet auf Google (`https://www.google.com`)
+- Adressleiste für URLs und Suchbegriffe (Suchbegriffe gehen an Google), Zurück/Vorwärts und Neu laden
+- Nur `http`/`https`; der Browser läuft in der Voltage-Oberfläche über dem Spiel und greift nicht in Roblox ein
+- Hinweis: Google kann Anmeldungen in eingebetteten Browsern blockieren
+
 ### Einstellungen
 - Akzentfarbe (Standard `#D7FF3F`), Overlay-Größe (44–84 pt), HUD an/aus, Auto-Apply, Log-Level
 - Overlay-Position zurücksetzen, Einstellungen zurücksetzen (Scripts, Verlauf und Favoriten bleiben erhalten)
@@ -88,7 +94,7 @@ Die Lua-Runtime ist Lua 5.1.5 und wird statisch als `Lua.framework` in die Dylib
 | `wait(sek)`, `task.wait(sek)` | Warten über `lua_yield`/`lua_resume` (das Script läuft auf einer eigenen seriellen Queue) |
 | `tick()`, `time()`, `elapsedTime()` | Zeitfunktionen (`elapsedTime` ist ein Alias auf `time`) |
 | `hookfunction(alt, neu)` | ersetzt eine Lua-Funktion und liefert die alte zurück |
-| `typeof(x)` | Lua-Typ bzw. `"Instance"` für Host-Objekte |
+| `typeof(x)` | Lua-Typ bzw. `\"Instance\"` für Host-Objekte |
 | `Voltage.version`, `Voltage.getMetrics()`, `Voltage.cleanMemory()` | Version, aktuelle Metriken (FPS, Frame-Time, RAM, Ping, CPU) und manueller Memory-Cleaner |
 
 Der Lua-State ist eingeschränkt: `io`, `package`, `require`, `dofile`, `loadfile` sowie `os.execute`, `os.remove`, `os.rename`, `os.tmpname`, `os.exit` und `os.setlocale` sind entfernt. Netzwerkzugriff läuft ausschließlich über `HttpGet`. `loadstring` bleibt aus der Lua-5.1-Basisbibliothek erhalten.
