@@ -1,9 +1,10 @@
 /*
  * VLTLuaHost.c - portable Lua 5.1 executor host API for Voltage.
  *
- * Implements: getgenv, HttpGet, Instance.new, wait / task.wait, hookfunction,
- * game / workspace / services, typeof, print / warn, tick / time and a small
- * Voltage table for metrics and memory cleanup.
+ * Implements: getgenv, HttpGet (global and game:HttpGet), Instance.new,
+ * wait / task.wait, hookfunction, game / workspace / services, typeof,
+ * print / warn, tick / time and a small Voltage table for metrics and memory
+ * cleanup.
  *
  * Instance objects are host-side Lua tables. They are intentionally isolated
  * from Roblox's engine data (see README: "Host-API und Grenzen").
@@ -701,6 +702,8 @@ static int vlt_method_clone(lua_State *L) {
 	return 1;
 }
 
+static int vlt_instance_http_get(lua_State *L);
+
 static void vlt_set_method(lua_State *L, int table_idx, const char *name, lua_CFunction fn) {
 	lua_pushstring(L, name);
 	lua_pushcfunction(L, fn);
@@ -723,6 +726,8 @@ static void vlt_install_instance(lua_State *L) {
 		{"FindService", vlt_method_find_service},
 		{"ClearAllChildren", vlt_method_clear_all_children},
 		{"Clone", vlt_method_clone},
+		{"HttpGet", vlt_instance_http_get},
+		{"HttpGetAsync", vlt_instance_http_get},
 		{NULL, NULL},
 	};
 	int i;
@@ -817,8 +822,8 @@ static int vlt_warn(lua_State *L) {
 	return vlt_print_impl(L, VLTLuaLogWarn);
 }
 
-static int vlt_http_get(lua_State *L) {
-	const char *url = luaL_checkstring(L, 1);
+static int vlt_http_get_url(lua_State *L, int url_idx) {
+	const char *url = luaL_checkstring(L, url_idx);
 	VLTBridgeState *state = vlt_state(L);
 	VLTLuaHttpResult result;
 	if (!state || !state->callbacks.http_get) {
@@ -837,6 +842,16 @@ static int vlt_http_get(lua_State *L) {
 	lua_pushlstring(L, result.body, result.length);
 	if (state->callbacks.http_free) state->callbacks.http_free(state->callbacks.context, &result);
 	return 1;
+}
+
+static int vlt_http_get(lua_State *L) {
+	return vlt_http_get_url(L, 1);
+}
+
+/* Executor convention: game:HttpGet(url), game.HttpGet(url), game:HttpGetAsync(url). */
+static int vlt_instance_http_get(lua_State *L) {
+	int url_idx = vlt_is_instance(L, 1) ? 2 : 1;
+	return vlt_http_get_url(L, url_idx);
 }
 
 static int vlt_wait(lua_State *L) {
