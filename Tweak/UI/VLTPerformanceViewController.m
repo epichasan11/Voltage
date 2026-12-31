@@ -117,6 +117,7 @@
 		[self.contentStack.widthAnchor constraintEqualToAnchor:self.scrollView.frameLayoutGuide.widthAnchor constant:-24.0],
 	]];
 
+	[self buildBloxFruitsCard];
 	[self buildFPSCard];
 	[self buildGraphicsCard];
 	[self buildNetworkCard];
@@ -140,6 +141,18 @@
 }
 
 #pragma mark - Cards
+
+- (void)buildBloxFruitsCard {
+	VLTCardView *card = [[VLTCardView alloc] initWithTitle:@"Blox Fruits Boost" symbol:@"bolt.fill"];
+	UILabel *info = VLTMakingLabel(@"Ein-Tipp-Profil für Blox Fruits: Qualitätsstufe Niedrig (Auflösung ×0,55, MSAA 1), Texturen Niedrig, 576 Studs Render-Distanz, 60 FPS als Ziel und automatischer Memory-Cleaner. Die Netzwerk-Optimierung bleibt aus. So brauchst du den Fast Mode im Spiel nicht.",
+								   [VLTTheme roundedFontOfSize:11.5 weight:UIFontWeightRegular], VLTTheme.secondaryTextColor);
+	[card.stack addArrangedSubview:info];
+	VLTPillButton *button = [[VLTPillButton alloc] initWithTitle:@"Boost aktivieren" symbol:@"bolt.fill" style:VLTPillStyleFilled];
+	[button addTarget:self action:@selector(bloxFruitsBoostTapped) forControlEvents:UIControlEventTouchUpInside];
+	[button.heightAnchor constraintGreaterThanOrEqualToConstant:38.0].active = YES;
+	[card.stack addArrangedSubview:button];
+	[self.contentStack addArrangedSubview:card];
+}
 
 - (void)buildFPSCard {
 	VLTCardView *card = [[VLTCardView alloc] initWithTitle:@"FPS-Unlocker" symbol:@"speedometer"];
@@ -476,6 +489,14 @@
 	config.autoMemoryClean = sender.on;
 	[config save];
 	VLTHapticSelection();
+}
+
+- (void)bloxFruitsBoostTapped {
+	VLTConfig *config = VLTConfig.sharedConfig;
+	[config applyBloxFruitsBoost];
+	[config save];
+	VLTHapticNotification(UINotificationFeedbackTypeSuccess);
+	[VLTToast showMessage:@"Blox Fruits Boost aktiv: Niedrig, 576 Studs, 60 FPS, Netzwerk aus" style:VLTToastStyleSuccess inView:self.view.window ?: self.view];
 }
 
 - (void)cleanTapped {
