@@ -48,21 +48,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Cache Lua source
-        uses: actions/cache@v4
-        with:
-          path: vendor-cache
-          key: ${{ runner.os }}-${{ runner.arch }}-voltage-lua-${{ hashFiles('Scripts/prepare-lua.sh') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-voltage-lua-
-
       - name: Shell and Python syntax checks
         run: |
           set -euo pipefail
           for file in Scripts/*.sh Tests/shell/*.sh; do
             bash -n "$file"
           done
-          python3 -m py_compile Scripts/tools/*.py
+          python3 -m py_compile Scripts/tools/*.py Scripts/build_plugin.py bridge/*.py Tests/bridge/*.py
 
       - name: Tool unit tests
         run: python3 -m unittest discover -s Tests/tools -v
@@ -70,8 +62,11 @@ jobs:
       - name: Injection and signing pipeline tests
         run: bash Tests/shell/test_pipeline.sh
 
-      - name: Lua 5.1 host API tests
-        run: bash Scripts/test-host.sh
+      - name: VoltageBridge tests
+        run: python3 -m unittest discover -s Tests/bridge -v
+
+      - name: Build Studio plugin package
+        run: python3 Scripts/build_plugin.py --output build/VoltageBridge.rbxmx
 
   dylib:
     name: Dylib (macOS arm64, Theos)

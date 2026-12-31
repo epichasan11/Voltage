@@ -19,6 +19,7 @@ typedef NS_ENUM(NSInteger, VLTConsoleLevel) {
 @property (nonatomic, copy) NSString *name;
 @property (nonatomic, copy) NSString *source;
 @property (nonatomic, copy) NSArray<NSString *> *tags;
+@property (nonatomic, copy) NSString *context; // plugin, server, client (autoexec scripts)
 @property (nonatomic, assign) BOOL favorite;
 @property (nonatomic, assign) NSTimeInterval createdAt;
 @property (nonatomic, assign) NSTimeInterval updatedAt;
@@ -32,6 +33,7 @@ typedef NS_ENUM(NSInteger, VLTConsoleLevel) {
 @property (nonatomic, assign) NSTimeInterval date;
 @property (nonatomic, assign) BOOL success;
 @property (nonatomic, copy) NSString *message;
+@property (nonatomic, copy) NSString *context;
 @property (nonatomic, assign) double durationMs;
 @end
 
@@ -55,6 +57,12 @@ typedef NS_ENUM(NSInteger, VLTConsoleLevel) {
 - (VLTScript *)createScriptWithName:(NSString *)name
 							 source:(NSString *)source
 							   tags:(NSArray<NSString *> *)tags;
+- (VLTScript *)createScriptWithName:(NSString *)name
+							 source:(NSString *)source
+							context:(NSString *)context;
+- (VLTScript *)addAutoexecScriptWithName:(NSString *)name
+								  source:(NSString *)source
+								 context:(NSString *)context;
 - (VLTScript *)updateScriptWithIdentifier:(NSString *)identifier
 									 name:(NSString *)name
 								   source:(NSString *)source
@@ -69,6 +77,12 @@ typedef NS_ENUM(NSInteger, VLTConsoleLevel) {
 - (NSArray<VLTScript *> *)autoExecScripts;
 - (void)recordRunForScriptID:(NSString *)scriptID
 						name:(NSString *)name
+					 success:(BOOL)success
+					 message:(NSString *)message
+				  durationMs:(double)durationMs;
+- (void)recordRunForScriptID:(NSString *)scriptID
+						name:(NSString *)name
+					 context:(NSString *)context
 					 success:(BOOL)success
 					 message:(NSString *)message
 				  durationMs:(double)durationMs;

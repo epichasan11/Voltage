@@ -2,8 +2,6 @@
 #import "VLTConfig.h"
 #import "VLTLogger.h"
 #import "VLTPerformanceEngine.h"
-#import "VLTScriptStore.h"
-#import "VLTScriptEngine.h"
 #import "VLTOverlayController.h"
 #import "Tweak.h"
 
@@ -54,14 +52,12 @@
 + (void)applicationDidBecomeActive:(NSNotification *)notification {
 	[self onMain:^{
 		[self attachOverlayIfPossibleAllowingFallback:YES];
-		[self runAutoExecIfNeeded];
 	}];
 }
 
 + (void)sceneDidActivate:(NSNotification *)notification {
 	[self onMain:^{
 		[self attachOverlayIfPossibleAllowingFallback:NO];
-		[self runAutoExecIfNeeded];
 	}];
 }
 
@@ -98,31 +94,6 @@
 	if (allowFallback && [VLTOverlayController.shared attachWithFallbackScreen]) {
 		VLTLogInfo(@"Overlay-Fenster ohne Szene angehängt (Fallback)");
 	}
-}
-
-+ (void)runAutoExecIfNeeded {
-	static dispatch_once_t onceToken;
-	dispatch_once(&onceToken, ^{
-		if (!VLTOverlayController.shared.isAttached) {
-			/* Attach may still be waiting for the scene; try once more shortly. */
-			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-				if (!VLTOverlayController.shared.isAttached) {
-					[self attachOverlayIfPossibleAllowingFallback:YES];
-				}
-			});
-		}
-		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-			NSArray<VLTScript *> *scripts = [[VLTScriptStore shared] autoExecScripts];
-			if (scripts.count == 0) {
-				VLTLogDebug(@"Auto-Execute: keine Scripts markiert");
-				return;
-			}
-			VLTLogInfo(@"Auto-Execute: starte %lu Script(s)", (unsigned long)scripts.count);
-			for (VLTScript *script in scripts) {
-				[[VLTScriptEngine shared] runScript:script source:script.source updateLastExecuted:NO completion:nil];
-			}
-		});
-	});
 }
 
 @end

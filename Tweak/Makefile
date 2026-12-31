@@ -17,19 +17,16 @@ VOLTAGE_BUILD ?= 1
 Voltage_FILES = Voltage.xm \
 	$(wildcard Core/*.m) \
 	$(wildcard Engine/*.m) \
-	Engine/VLTLuaHost.c \
 	Vendor/fishhook/fishhook.c \
 	$(wildcard UI/*.m)
 
 Voltage_FRAMEWORKS = UIKit Foundation QuartzCore CoreGraphics WebKit
-Voltage_LDFLAGS = -F$(THEOS_PROJECT_DIR)/../Frameworks -framework Lua
 Voltage_CFLAGS = -fobjc-arc -Wno-deprecated-declarations \
 	-I$(THEOS_PROJECT_DIR) \
 	-I$(THEOS_PROJECT_DIR)/Core \
 	-I$(THEOS_PROJECT_DIR)/Engine \
 	-I$(THEOS_PROJECT_DIR)/UI \
 	-I$(THEOS_PROJECT_DIR)/Vendor/fishhook \
-	-I$(THEOS_PROJECT_DIR)/../Frameworks/Lua.framework/Headers \
 	-DVOLTAGE_VERSION=\"$(VOLTAGE_VERSION)\" \
 	-DVOLTAGE_BUILD=\"$(VOLTAGE_BUILD)\"
 
