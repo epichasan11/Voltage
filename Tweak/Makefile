@@ -21,7 +21,7 @@ Voltage_FILES = Voltage.xm \
 	Vendor/fishhook/fishhook.c \
 	$(wildcard UI/*.m)
 
-Voltage_FRAMEWORKS = UIKit Foundation QuartzCore CoreGraphics
+Voltage_FRAMEWORKS = UIKit Foundation QuartzCore CoreGraphics WebKit
 Voltage_LDFLAGS = -F$(THEOS_PROJECT_DIR)/../Frameworks -framework Lua
 Voltage_CFLAGS = -fobjc-arc -Wno-deprecated-declarations \
 	-I$(THEOS_PROJECT_DIR) \
