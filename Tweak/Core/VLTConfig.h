@@ -52,6 +52,9 @@ FOUNDATION_EXPORT NSString *VLTDataDirectory(void);
 - (NSInteger)renderDistanceStuds;
 - (BOOL)hasGraphicsOverrides;
 
+/* Conservative Blox Fruits profile: low rendering preset, 60 FPS target, 576 studs, no network tweaks. */
+- (void)applyBloxFruitsBoost;
+
 - (BOOL)isAutoExecID:(NSString *)scriptID;
 - (void)setAutoExecID:(NSString *)scriptID enabled:(BOOL)enabled;
 

@@ -281,6 +281,17 @@ FOUNDATION_EXPORT NSString *VLTDataDirectory(void) {
 	return self.graphicsPreset != 4;
 }
 
+- (void)applyBloxFruitsBoost {
+	/* Rendering-only savings plus a steady 60 FPS target; network hooks stay disabled. */
+	self.fpsUnlockEnabled = YES;
+	self.fpsCap = 60;
+	self.graphicsPreset = 0;
+	self.renderDistance = 0.5;
+	self.textureQuality = 0;
+	self.networkOptimizationEnabled = NO;
+	self.autoMemoryClean = YES;
+}
+
 - (BOOL)isAutoExecID:(NSString *)scriptID {
 	return scriptID.length > 0 && [self.autoExecIDs containsObject:scriptID];
 }
