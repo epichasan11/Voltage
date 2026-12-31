@@ -23,6 +23,7 @@ signiert und als fertige `.ipa` verpackt.
 ### Performance-Tab
 - **FPS-Unlocker:** 30 / 60 / 90 / 120 / 144 fps, überschreibt `CADisplayLink` (`preferredFramesPerSecond`, `preferredFrameRateRange`)
 - **Grafik-Preset** von Low bis Ultra (skaliert `CAMetalLayer.drawableSize`), **Render-Distanz** (128–1024 Studs) und **Texture-Quality** über FastFlags in `Library/Application Support/ClientSettings/ClientAppSettings.json`
+- **Blox Fruits Boost:** Ein-Tipp-Profil speziell für Blox Fruits (Qualitätsstufe Niedrig mit ×0,55-Auflösung, Texturen Niedrig, 576 Studs, 60-FPS-Ziel, Auto-Memory-Clean, Netzwerk-Optimierung aus) als lokale Alternative zum Fast Mode im Spiel
 - **Netzwerk-Optimierung:** `TCP_NODELAY` (Nagle aus) und Paket-Priorisierung über `socket`/`connect`-Hooks; Request-Timeouts, HTTP-Pipelining und `NSURLSession`-Konfiguration bleiben unverändert
 - **Memory-Cleaner:** on-demand und automatisch bei Speicherdruck
 - **Live-HUD:** FPS, Frame-Time, RAM, Ping und CPU-Last als schwebendes, verschiebbares Widget (Position wird gespeichert)
@@ -81,7 +82,7 @@ Die Lua-Runtime ist Lua 5.1.5 und wird statisch als `Lua.framework` in die Dylib
 | --- | --- |
 | `print`, `warn` | Ausgabe in die Konsole (mit Script-Name) |
 | `getgenv()`, `getrenv()` | persistente globale Umgebung (`getrenv` ist ein Alias auf `getgenv`) |
-| `HttpGet(url)` | synchroner HTTP(S)-GET: nur `http`/`https`, URL max. 2048 Zeichen, 15 s Request-Timeout, 30 s Wartezeit, Antwort max. 4 MB; Fehler werden als Lua-Fehler geworfen |
+| `HttpGet(url)`, `game:HttpGet(url)`, `game:HttpGetAsync(url)`, `game.HttpGet(url)` | synchroner HTTP(S)-GET: nur `http`/`https`, URL max. 2048 Zeichen, 15 s Request-Timeout, 30 s Wartezeit, Antwort max. 4 MB; Fehler werden als Lua-Fehler geworfen. Die Methoden auf Instances sind Executor-Aliase für Loader wie `loadstring(game:HttpGet(...))()` |
 | `Instance.new(className, parent?)` | Host-Objekt mit `Name`, `ClassName`, `Parent`, `Value`, beliebigen Eigenschaften und Methoden `Destroy`, `ClearAllChildren`, `Clone`, `GetChildren`, `GetDescendants`, `GetFullName`, `FindFirstChild`, `FindFirstChildOfClass`, `FindFirstChildWhichIsA`, `FindService`, `GetService`, `IsA`, `IsDescendantOf`, `WaitForChild` |
 | `game`, `workspace` | Host-`Instance`-Objekte; `game` enthält Host-Services (`Workspace`, `Players`, `Lighting`, `RunService` u. a.), `game:GetService(name)` legt unbekannte Services als Host-Objekt an |
 | `wait(sek)`, `task.wait(sek)` | Warten über `lua_yield`/`lua_resume` (das Script läuft auf einer eigenen seriellen Queue) |
@@ -90,9 +91,11 @@ Die Lua-Runtime ist Lua 5.1.5 und wird statisch als `Lua.framework` in die Dylib
 | `typeof(x)` | Lua-Typ bzw. `"Instance"` für Host-Objekte |
 | `Voltage.version`, `Voltage.getMetrics()`, `Voltage.cleanMemory()` | Version, aktuelle Metriken (FPS, Frame-Time, RAM, Ping, CPU) und manueller Memory-Cleaner |
 
-Der Lua-State ist eingeschränkt: `io`, `package`, `require`, `dofile`, `loadfile` sowie `os.execute`, `os.remove`, `os.rename`, `os.tmpname`, `os.exit` und `os.setlocale` sind entfernt. Netzwerkzugriff läuft ausschließlich über `HttpGet`.
+Der Lua-State ist eingeschränkt: `io`, `package`, `require`, `dofile`, `loadfile` sowie `os.execute`, `os.remove`, `os.rename`, `os.tmpname`, `os.exit` und `os.setlocale` sind entfernt. Netzwerkzugriff läuft ausschließlich über `HttpGet`. `loadstring` bleibt aus der Lua-5.1-Basisbibliothek erhalten.
 
 **Grenze der `Instance`-Objekte:** `Instance.new`, `game` und `workspace` sind Host-Tabellen im Lua-State. Sie sind **nicht** an echte Roblox-Objekte im laufenden Spiel gekoppelt. Änderungen an Eigenschaften, `Parent` oder `Destroy()` wirken nur auf die Lua-Objekte und nicht auf die Roblox-Engine. Die Runtime ist eine eigenständige Lua-Umgebung mit Netzwerkzugriff und Datei-/Konsole-Logging, kein Roblox-Exploit.
+
+**Executor-Scripte wie Infinite Yield:** Sie rufen echte Roblox-APIs (`game:IsLoaded()`, `Players.LocalPlayer`, `syn`, …) auf und steuern das Live-Spiel. Ein Loader wie `loadstring(game:HttpGet('https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source'))()` lädt den Quelltext zwar herunter, bricht dann aber mit einem Lua-Fehler ab. Voltage ist kein Executor, greift nicht in Roblox ein und kann keine Scripts ausführen, die die echte Spielwelt brauchen.
 
 ## CI-Workflow
 
