@@ -1,7 +1,7 @@
 {
-  "version": "2.751.1587",
+  "version": "2.751.1608",
   "bundle_id": "com.roblox.robloxmobile",
-  "url": "https://github.com/Roblox-DeployHistory-Updates/ios-runner/releases/download/com.roblox.robloxmobile-431946152-897763273/com.roblox.robloxmobile-2.751.1587.ipa",
-  "sha256": "c7324468884cc1b1c2a00fad1eadc2bea68308776ca6517a6156d8c5c483e8bd",
-  "source": "https://github.com/Roblox-DeployHistory-Updates/ios-runner/releases/tag/com.roblox.robloxmobile-431946152-897763273"
+  "url": "https://decrypt.stream/api/v1/download/com.roblox.robloxmobile?region=us",
+  "sha256": "5b03cde2e347a25258f6e373e5c4c03c3ec987feaa41eece3da60eced11caa1c",
+  "source": "https://decrypt.stream/app/com.roblox.robloxmobile?region=us&platform=ios"
 }
